@@ -171,6 +171,47 @@ String? descripcionCortaSugerida({String? marca, String? presentacion}) {
   return texto.length <= 100 ? texto : texto.substring(0, 100).trim();
 }
 
+/// Sugerencia de la IA (ChatGPT) a partir de la foto del empaque — ver
+/// `POST /productos/alta-rapida/analizar-foto`. Los ids ya vienen resueltos
+/// contra el catálogo propio; `marca` trae el texto leído aunque no exista.
+class AnalisisFoto {
+  const AnalisisFoto({
+    this.nombre,
+    this.marca,
+    this.marcaId,
+    this.presentacion,
+    this.categoriaId,
+    this.unidadMedidaId,
+    this.fuente,
+  });
+
+  factory AnalisisFoto.fromJson(Map<String, dynamic> json) {
+    return AnalisisFoto(
+      nombre: json['nombre'] as String?,
+      marca: json['marca'] as String?,
+      marcaId: json['marcaId'] as int?,
+      presentacion: json['presentacion'] as String?,
+      categoriaId: json['categoriaId'] as int?,
+      unidadMedidaId: json['unidadMedidaId'] as int?,
+      fuente: json['fuente'] as String?,
+    );
+  }
+
+  final String? nombre;
+  final String? marca;
+  final int? marcaId;
+  final String? presentacion;
+  final int? categoriaId;
+  final int? unidadMedidaId;
+  final String? fuente;
+
+  /// Nombre con la presentación al final, como lo arma Open Food Facts.
+  String? get nombreConPresentacion => SugerenciaProducto(
+    nombre: nombre,
+    cantidad: presentacion,
+  ).nombreConPresentacion;
+}
+
 typedef ExistenciaInicial = ({Decimal cantidad, Decimal costo});
 
 /// Valida los campos de existencia inicial con las mismas reglas que el

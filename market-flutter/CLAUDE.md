@@ -2065,3 +2065,19 @@ Texto todo en mayúsculas se pasa a formato título (`capitalizarSiMayusculas`).
 No elige categoría (eso requeriría una IA de visión, opción de pago
 evaluada y descartada por ahora). Solo Android/iOS; en web no se ofrece.
 Sin probar en dispositivo real.
+
+### Identificación por foto con ChatGPT — built 2026-11-28
+
+Botón "Llenar con IA (ChatGPT)" en el alta rápida, visible solo con foto
+propia y si `GET /productos/alta-rapida/capacidades` dice
+`analisisFotoIa: true` (backend con `OPENAI_API_KEY`). Manda la foto a
+`POST /productos/alta-rapida/analizar-foto` (`PRODUCTOS_CREAR`). Backend:
+`OpenAiAnalizadorFotoProducto` (HTTP directo a OpenAI Responses API
+`/v1/responses`, imagen como `input_image` base64, salida `json_schema`
+strict con categoría y unidad como `enum` de las listas PROPIAS + "NINGUNA"
+→ no inventa opciones) y `ProductoAnalisisFotoServiceImpl` resuelve nombres a
+ids (marca con la misma regla que la app). Solo se envía la foto y los
+nombres de categorías/unidades. Modelo configurable (`OPENAI_MODEL`, default
+`gpt-6.2-astra`). Sin probar contra OpenAI real (sin key al construirlo).
+Elegido sobre "ChatGPT por número de código de barras": un LLM sin base de
+códigos inventa productos; con búsqueda web no supera a la web misma.

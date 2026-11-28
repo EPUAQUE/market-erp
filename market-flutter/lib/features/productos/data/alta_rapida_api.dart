@@ -153,6 +153,45 @@ class AltaRapidaApi {
     );
   }
 
+  /// ¿El servidor tiene IA de fotos configurada? (`OPENAI_API_KEY`). Ante
+  /// cualquier error se asume que no — el botón simplemente no aparece.
+  Future<bool> analisisFotoDisponible() async {
+    try {
+      return await _client.get<bool>(
+        '/api/v1/productos/alta-rapida/capacidades',
+        parser: (data) =>
+            (data as Map<String, dynamic>)['analisisFotoIa'] as bool? ?? false,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Envía la foto a la IA (ChatGPT, vía backend) para identificar el
+  /// producto. Puede tardar varios segundos.
+  Future<AnalisisFoto> analizarFoto({
+    required Uint8List bytes,
+    required String nombreArchivo,
+  }) {
+    final extension = nombreArchivo.split('.').last.toLowerCase();
+    final subtipo = switch (extension) {
+      'png' => 'png',
+      'webp' => 'webp',
+      _ => 'jpeg',
+    };
+    return _client.post<AnalisisFoto>(
+      '/api/v1/productos/alta-rapida/analizar-foto',
+      data: FormData.fromMap({
+        'foto': MultipartFile.fromBytes(
+          bytes,
+          filename: nombreArchivo,
+          contentType: DioMediaType('image', subtipo),
+        ),
+      }),
+      parser: (data) => AnalisisFoto.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
   /// `POST /categorias` (`CATEGORIAS_CREAR`). Devuelve el id creado.
   Future<int> crearCategoria(String nombre) {
     return _client.post<int>(

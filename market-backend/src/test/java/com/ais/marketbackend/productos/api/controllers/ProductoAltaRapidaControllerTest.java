@@ -15,12 +15,14 @@ import com.ais.marketbackend.productos.api.mappers.ProductoTiendaApiMapper;
 import com.ais.marketbackend.productos.application.dtos.AltaRapidaResultado;
 import com.ais.marketbackend.productos.application.dtos.ConsultaCodigoBarras;
 import com.ais.marketbackend.productos.application.dtos.DatosProductoExterno;
+import com.ais.marketbackend.productos.application.dtos.PrecioTiendaGrupo;
 import com.ais.marketbackend.productos.application.dtos.ProductoResumen;
 import com.ais.marketbackend.productos.application.dtos.ProductoTiendaResumen;
 import com.ais.marketbackend.productos.application.services.interfaces.ProductoAltaRapidaService;
 import com.ais.marketbackend.shared.exceptions.GlobalExceptionHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -50,7 +52,7 @@ class ProductoAltaRapidaControllerTest {
     void consultaDeCodigoNuevoDevuelveLaSugerencia() throws Exception {
         when(servicio.consultar("7406359000983", 1L)).thenReturn(new ConsultaCodigoBarras(null, null,
                 new DatosProductoExterno("Gallina Picante", "Han RAn", "70g", "https://images.openfoodfacts.org/x.jpg",
-                        "Open Food Facts")));
+                        "Open Food Facts"), List.of(), new BigDecimal("0.30")));
 
         mockMvc.perform(get("/api/v1/productos/alta-rapida/consulta")
                         .param("codigoBarras", "7406359000983").param("tiendaId", "1"))
@@ -66,13 +68,17 @@ class ProductoAltaRapidaControllerTest {
                 new ProductoResumen(10L, "P1", "750", "Leche", null, null, 1L, 2L, 3L, null, true),
                 new ProductoTiendaResumen(5L, 10L, 1L, new BigDecimal("12.50"), BigDecimal.ZERO, BigDecimal.ZERO,
                         true, true, true),
-                null));
+                null, List.of(new PrecioTiendaGrupo(2L, "Zona 10", new BigDecimal("8.50"))),
+                new BigDecimal("0.30")));
 
         mockMvc.perform(get("/api/v1/productos/alta-rapida/consulta")
                         .param("codigoBarras", "750").param("tiendaId", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.existente.id").value(10))
-                .andExpect(jsonPath("$.configuracionTienda.precioVenta").value("12.50"));
+                .andExpect(jsonPath("$.configuracionTienda.precioVenta").value("12.50"))
+                .andExpect(jsonPath("$.preciosGrupo[0].tiendaNombre").value("Zona 10"))
+                .andExpect(jsonPath("$.preciosGrupo[0].precioVenta").value("8.50"))
+                .andExpect(jsonPath("$.margenSugerido").value("0.30"));
     }
 
     @Test

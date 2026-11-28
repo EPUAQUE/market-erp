@@ -92,17 +92,41 @@ class ProductoExistente {
 }
 
 /// Respuesta de `GET /productos/alta-rapida/consulta`.
+/// Precio vigente del producto en otra tienda del mismo grupo.
+class PrecioTiendaGrupo {
+  const PrecioTiendaGrupo({
+    required this.tiendaId,
+    required this.tiendaNombre,
+    required this.precioVenta,
+  });
+
+  factory PrecioTiendaGrupo.fromJson(Map<String, dynamic> json) {
+    return PrecioTiendaGrupo(
+      tiendaId: json['tiendaId'] as int,
+      tiendaNombre: json['tiendaNombre'] as String,
+      precioVenta: Decimal.parse(json['precioVenta'] as String),
+    );
+  }
+
+  final int tiendaId;
+  final String tiendaNombre;
+  final Decimal precioVenta;
+}
+
 class ConsultaCodigoBarras {
-  const ConsultaCodigoBarras({
+  ConsultaCodigoBarras({
     this.existente,
     this.precioVentaTienda,
     this.sugerencia,
-  });
+    this.preciosGrupo = const [],
+    Decimal? margenSugerido,
+  }) : margenSugerido = margenSugerido ?? margenSugeridoPorDefecto;
 
   factory ConsultaCodigoBarras.fromJson(Map<String, dynamic> json) {
     final existente = json['existente'] as Map<String, dynamic>?;
     final config = json['configuracionTienda'] as Map<String, dynamic>?;
     final sugerencia = json['sugerencia'] as Map<String, dynamic>?;
+    final margen = json['margenSugerido'] as String?;
     return ConsultaCodigoBarras(
       existente: existente == null
           ? null
@@ -113,6 +137,11 @@ class ConsultaCodigoBarras {
       sugerencia: sugerencia == null
           ? null
           : SugerenciaProducto.fromJson(sugerencia),
+      // Backend anterior a esta versión no manda estos campos.
+      preciosGrupo: ((json['preciosGrupo'] as List<dynamic>?) ?? const [])
+          .map((p) => PrecioTiendaGrupo.fromJson(p as Map<String, dynamic>))
+          .toList(),
+      margenSugerido: margen == null ? null : Decimal.tryParse(margen),
     );
   }
 
@@ -121,6 +150,37 @@ class ConsultaCodigoBarras {
   /// `null` si el producto existente no está asignado a la tienda activa.
   final Decimal? precioVentaTienda;
   final SugerenciaProducto? sugerencia;
+
+  /// Solo viene con datos si el producto existe pero no está en esta tienda.
+  final List<PrecioTiendaGrupo> preciosGrupo;
+  final Decimal margenSugerido;
+}
+
+final margenSugeridoPorDefecto = Decimal.parse('0.30');
+final _pasoRedondeo = Decimal.parse('0.25');
+
+/// `costo × (1 + margen)` redondeado HACIA ARRIBA al siguiente Q0.25 — hacia
+/// arriba para no comerse el margen; Q0.25 es la moneda más chica de uso
+/// común en Guatemala.
+Decimal precioSugeridoDesdeCosto(Decimal costo, Decimal margen) {
+  final bruto = costo * (Decimal.one + margen);
+  final pasos = (bruto / _pasoRedondeo).ceil();
+  return Decimal.fromBigInt(pasos) * _pasoRedondeo;
+}
+
+/// El precio que más se repite entre las tiendas del grupo (en empate, el de
+/// la primera tienda). `null` si la lista está vacía.
+Decimal? precioMasComun(List<PrecioTiendaGrupo> precios) {
+  if (precios.isEmpty) return null;
+  final conteo = <Decimal, int>{};
+  for (final p in precios) {
+    conteo[p.precioVenta] = (conteo[p.precioVenta] ?? 0) + 1;
+  }
+  var mejor = precios.first.precioVenta;
+  for (final p in precios) {
+    if (conteo[p.precioVenta]! > conteo[mejor]!) mejor = p.precioVenta;
+  }
+  return mejor;
 }
 
 String _normalizar(String texto) {

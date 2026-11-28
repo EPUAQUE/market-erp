@@ -2051,3 +2051,17 @@ código es generado) o desde "Imprimir etiqueta" en un producto existente.
 Fallo de impresión nunca afecta el alta. Sin verificar con la SAT real.
 Limitación vigente: ventas/compras/inventario solo aceptan cantidades
 enteras — frutas/verduras por unidad o presentación fija, no por peso.
+
+### Texto de la foto (OCR en el dispositivo) — built 2026-11-28
+
+Al elegir/tomar la foto de un producto nuevo en el alta rápida, Google ML
+Kit (`google_mlkit_text_recognition`, nueva dependencia, script latino)
+lee el texto EN EL CELULAR — gratis, sin internet, la foto no sale del
+dispositivo. Las líneas se ofrecen como chips ordenados por alto de caja
+(proxy del tamaño de letra; `ordenarTextoDetectado`), sin ruido ni
+repetidas; al tocar uno: usar como nombre, agregar al nombre (presentación)
+o usar como marca (busca en las marcas propias o activa "Crear marca").
+Texto todo en mayúsculas se pasa a formato título (`capitalizarSiMayusculas`).
+No elige categoría (eso requeriría una IA de visión, opción de pago
+evaluada y descartada por ahora). Solo Android/iOS; en web no se ofrece.
+Sin probar en dispositivo real.

@@ -19,6 +19,8 @@ import '../application/catalogo_provider.dart';
 import '../application/categorias_provider.dart';
 import '../data/alta_rapida.dart';
 import '../data/categoria.dart';
+import '../data/lector_texto_foto.dart';
+import '../data/texto_detectado.dart';
 
 enum _Paso { esperando, consultando, existente, nuevo }
 
@@ -78,6 +80,12 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   String? _imagenUrl;
   Uint8List? _fotoBytes;
   String? _fotoNombre;
+
+  final _lector = const LectorTextoFoto();
+  bool _leyendoTexto = false;
+
+  /// Líneas que el OCR encontró en la foto, de letra más grande a más chica.
+  List<String> _textoDetectado = const [];
   String? _marcaSugeridaSinCoincidencia;
 
   /// El backend rechaza imágenes de más de 2 MB (`app.storage.productos-imagenes-max-bytes`).
@@ -322,6 +330,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _imagenUrl = sugerencia?.imagenUrl;
     _fotoBytes = null;
     _fotoNombre = null;
+    _textoDetectado = const [];
+    _leyendoTexto = false;
     _marcaSugeridaSinCoincidencia = null;
 
     final marcaSugerida = sugerencia?.marca;
@@ -343,7 +353,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   /// Cámara o galería (fotos descargadas del catálogo del proveedor, de
   /// WhatsApp, etc.). Se reduce a 1200 px / calidad 80 para quedar muy por
   /// debajo del límite de 2 MB del backend. `null` si se canceló o falló.
-  Future<({Uint8List bytes, String nombre})?> _elegirFoto(
+  Future<({Uint8List bytes, String nombre, String ruta})?> _elegirFoto(
     ImageSource origen,
   ) async {
     XFile? archivo;
@@ -372,7 +382,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       }
       return null;
     }
-    return (bytes: bytes, nombre: archivo.name);
+    return (bytes: bytes, nombre: archivo.name, ruta: archivo.path);
   }
 
   Future<void> _elegirFotoNuevo(ImageSource origen) async {
@@ -384,6 +394,79 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       _imagenUrl = null;
       _error = null;
     });
+    await _leerTextoDeFoto(foto.ruta);
+  }
+
+  /// OCR en el dispositivo sobre la foto recién elegida: las líneas
+  /// detectadas se ofrecen como chips para llenar nombre/marca de un toque.
+  Future<void> _leerTextoDeFoto(String ruta) async {
+    if (!_lector.disponible) return;
+    setState(() {
+      _leyendoTexto = true;
+      _textoDetectado = const [];
+    });
+    final lineas = await _lector.leer(ruta);
+    if (!mounted) return;
+    setState(() {
+      _leyendoTexto = false;
+      _textoDetectado = lineas;
+    });
+  }
+
+  Future<void> _usarTextoDetectado(String texto) async {
+    final limpio = capitalizarSiMayusculas(texto);
+    final accion = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                '"$limpio"',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.title),
+              title: const Text('Usar como nombre'),
+              onTap: () => Navigator.pop(context, 'nombre'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('Agregar al final del nombre'),
+              subtitle: const Text('p. ej. la presentación: "70g"'),
+              onTap: () => Navigator.pop(context, 'agregar'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.sell_outlined),
+              title: const Text('Usar como marca'),
+              onTap: () => Navigator.pop(context, 'marca'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accion == null || !mounted) return;
+    switch (accion) {
+      case 'nombre':
+        _nombreCtrl.text = limpio;
+      case 'agregar':
+        final actual = _nombreCtrl.text.trim();
+        _nombreCtrl.text = actual.isEmpty ? limpio : '$actual $limpio';
+      case 'marca':
+        final marcas = ref.read(marcasActivasProvider).value ?? const [];
+        final existente = buscarOpcionPorNombre(marcas, limpio);
+        setState(() {
+          if (existente != null) {
+            _marcaId = existente.id;
+            _marcaSugeridaSinCoincidencia = null;
+          } else {
+            // Reusa el aviso "Marca sugerida… (no existe) [Crear marca]".
+            _marcaSugeridaSinCoincidencia = limpio;
+          }
+        });
+    }
   }
 
   /// Producto ya existente sin imagen: se sube en el momento.
@@ -984,6 +1067,51 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     ];
   }
 
+  List<Widget> _bloqueTextoDetectado(AppColors colors) {
+    if (_leyendoTexto) {
+      return [
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Leyendo el texto de la foto…',
+              style: TextStyle(color: colors.textMuted),
+            ),
+          ],
+        ),
+      ];
+    }
+    if (_textoDetectado.isEmpty) return const [];
+    return [
+      const SizedBox(height: 8),
+      Text(
+        'Texto detectado en la foto — toca para usar:',
+        style: TextStyle(color: colors.textMuted, fontSize: 12),
+      ),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final t in _textoDetectado)
+            ActionChip(
+              label: Text(
+                capitalizarSiMayusculas(t),
+                overflow: TextOverflow.ellipsis,
+              ),
+              onPressed: () => _usarTextoDetectado(t),
+            ),
+        ],
+      ),
+    ];
+  }
+
   Widget _campoExistencia(TextEditingController controller) {
     return TextField(
       controller: controller,
@@ -1079,6 +1207,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
                         _imagenUrl = null;
                         _fotoBytes = null;
                         _fotoNombre = null;
+                        _textoDetectado = const [];
                       }),
                 icon: const Icon(Icons.close),
                 label: const Text('Quitar'),
@@ -1128,6 +1257,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       ),
       const SizedBox(height: 16),
       _bloqueFoto(colors, puedeSubirFoto),
+      ..._bloqueTextoDetectado(colors),
       const SizedBox(height: 12),
       TextField(
         controller: _nombreCtrl,

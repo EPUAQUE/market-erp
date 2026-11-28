@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -63,9 +64,14 @@ public class OpenFoodFactsCatalogoExterno implements CatalogoExternoProductos {
                     .retrieve()
                     .body(Map.class);
             return mapear(respuesta);
+        } catch (HttpClientErrorException.NotFound e) {
+            // Código no registrado en Open Food Facts — caso normal, no es un fallo.
+            return Optional.empty();
         } catch (RuntimeException e) {
-            // 404 = no existe en Open Food Facts (caso normal); timeouts/red caída también caen acá.
-            log.debug("Open Food Facts sin resultado para {}: {}", codigoBarras, e.getMessage());
+            // Timeout, DNS, red bloqueada, rate limit (429), 5xx… — WARN para que
+            // se vea en los logs de producción (DEBUG no se imprime ahí).
+            log.warn("Open Food Facts no respondió para {}: {} — {}", codigoBarras,
+                    e.getClass().getSimpleName(), e.getMessage());
             return Optional.empty();
         }
     }

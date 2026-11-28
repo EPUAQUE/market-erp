@@ -43,8 +43,10 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       notifier.seleccionar(sesion.tiendaIds.first);
       return;
     }
+    // canAccessTienda (no tiendaIds.contains): un admin con alcance global
+    // puede tener tiendaIds vacío y aun así acceder a todas.
     final ultima = await leerUltimaTienda();
-    if (ultima != null && sesion.tiendaIds.contains(ultima)) {
+    if (ultima != null && sesion.canAccessTienda(ultima)) {
       notifier.seleccionar(ultima);
     }
   }

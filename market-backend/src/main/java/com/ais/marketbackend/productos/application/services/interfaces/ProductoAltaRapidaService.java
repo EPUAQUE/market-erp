@@ -13,6 +13,9 @@ public interface ProductoAltaRapidaService {
 
     ConsultaCodigoBarras consultar(String codigoBarras, Long tiendaId);
 
+    /** Para productos sin código de barras (frutas, pan, artículos sueltos). */
+    String siguienteCodigoInterno();
+
     /**
      * Crea el producto y, si {@code precioVenta} no es {@code null}, lo asigna a
      * {@code tiendaId} con ese precio (stock mínimo/máximo en 0, venta e ingreso

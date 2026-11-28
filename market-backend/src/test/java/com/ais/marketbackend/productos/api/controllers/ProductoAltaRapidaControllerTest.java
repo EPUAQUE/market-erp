@@ -101,4 +101,13 @@ class ProductoAltaRapidaControllerTest {
                 .andExpect(jsonPath("$.producto.id").value(10))
                 .andExpect(jsonPath("$.configuracionTienda.precioVenta").value("5.00"));
     }
+
+    @Test
+    void siguienteCodigoInternoDevuelveElCodigo() throws Exception {
+        when(servicio.siguienteCodigoInterno()).thenReturn("2000000000015");
+
+        mockMvc.perform(get("/api/v1/productos/alta-rapida/codigo-interno-siguiente"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigoBarras").value("2000000000015"));
+    }
 }

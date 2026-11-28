@@ -58,6 +58,26 @@ class EscPos {
 
   void avanzar([int lineas = 1]) => _bytes.addAll([0x1B, 0x64, lineas]);
 
+  /// Código de barras EAN-13 centrado, con los dígitos impresos debajo.
+  /// Se envían solo los primeros 12 dígitos (`GS k 67 12 …`): la impresora
+  /// calcula el verificador — es la variante que aceptan TODAS las térmicas
+  /// ESC/POS (la de 13 dígitos solo algunos modelos nuevos). Con [codigo]
+  /// correcto, el verificador impreso es idéntico.
+  void codigoBarrasEan13(String codigo, {int alto = 80, int ancho = 3}) {
+    if (!RegExp(r'^\d{12,13}$').hasMatch(codigo)) {
+      throw ArgumentError('EAN-13 inválido: $codigo');
+    }
+    final doce = codigo.substring(0, 12);
+    _alinear(Alineacion.centro);
+    _bytes.addAll([0x1D, 0x68, alto]); // GS h — alto en puntos
+    _bytes.addAll([0x1D, 0x77, ancho]); // GS w — ancho de barra (2-6)
+    _bytes.addAll([0x1D, 0x48, 0x02]); // GS H 2 — dígitos debajo
+    _bytes.addAll([0x1D, 0x66, 0x00]); // GS f 0 — fuente A para los dígitos
+    _bytes.addAll([0x1D, 0x6B, 0x43, 12, ...doce.codeUnits]); // GS k 67 n d…
+    _bytes.add(0x0A);
+    _alinear(Alineacion.izquierda);
+  }
+
   /// Avanza el papel hasta la cuchilla y hace corte parcial (`GS V 66 n`).
   void cortar() => _bytes.addAll([0x1D, 0x56, 0x42, 0x03]);
 

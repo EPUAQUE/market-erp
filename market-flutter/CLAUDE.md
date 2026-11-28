@@ -2034,3 +2034,20 @@ carrito con confirmación. El selector usa `GET /tiendas` (sin permiso
 especial; el backend filtra por alcance → un admin global ve todas aunque
 `/me.tiendaIds` venga vacío) con fallback a los ids de la sesión sin red.
 La tienda recordada se valida con `canAccessTienda` (cubre alcance global).
+
+### Productos sin código de barras + etiquetas — built 2026-11-28
+
+"Producto sin código de barras" en el alta rápida pide al backend
+`GET /productos/alta-rapida/codigo-interno-siguiente`: EAN-13 del rango GS1
+de circulación restringida (prefijo `20`, nunca asignado a fabricantes) =
+`20` + consecutivo de 10 dígitos + verificador (`CodigoBarrasInterno`,
+backend). No se reserva: dos altas simultáneas pueden recibir el mismo y la
+segunda recibe 409 (código de barras duplicado) — se pide otro. Etiqueta
+(nombre, precio, EAN-13 con dígitos) por la térmica: `EscPos.codigoBarrasEan13`
+manda `GS k 67 12 …` (12 dígitos, la impresora calcula el verificador —
+variante soportada por todas las ESC/POS), `generarEtiquetas` con corte por
+copia (máx. 50). Se imprime al guardar (campo de copias, 1 por defecto si el
+código es generado) o desde "Imprimir etiqueta" en un producto existente.
+Fallo de impresión nunca afecta el alta. Sin verificar con la SAT real.
+Limitación vigente: ventas/compras/inventario solo aceptan cantidades
+enteras — frutas/verduras por unidad o presentación fija, no por peso.

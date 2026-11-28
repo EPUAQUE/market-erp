@@ -2,6 +2,7 @@ package com.ais.marketbackend.productos.api.controllers;
 
 import com.ais.marketbackend.productos.api.dtos.requests.AltaRapidaProductoRequest;
 import com.ais.marketbackend.productos.api.dtos.responses.AltaRapidaProductoResponse;
+import com.ais.marketbackend.productos.api.dtos.responses.CodigoInternoResponse;
 import com.ais.marketbackend.productos.api.dtos.responses.ConsultaCodigoBarrasResponse;
 import com.ais.marketbackend.productos.api.dtos.responses.PrecioTiendaGrupoResponse;
 import com.ais.marketbackend.productos.api.dtos.responses.SugerenciaProductoResponse;
@@ -52,6 +53,13 @@ public class ProductoAltaRapidaController {
                                 p.tiendaId(), p.tiendaNombre(), p.precioVenta().toPlainString()))
                         .toList(),
                 consulta.margenSugerido().toPlainString()));
+    }
+
+    /** Código EAN-13 interno ("20…") libre, para un producto que no trae código de barras. */
+    @GetMapping("/codigo-interno-siguiente")
+    @RequiresPermission("PRODUCTOS_CREAR")
+    public ResponseEntity<CodigoInternoResponse> siguienteCodigoInterno() {
+        return ResponseEntity.ok(new CodigoInternoResponse(altaRapidaService.siguienteCodigoInterno()));
     }
 
     @PostMapping

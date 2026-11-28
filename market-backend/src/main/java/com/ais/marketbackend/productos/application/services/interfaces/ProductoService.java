@@ -11,6 +11,9 @@ public interface ProductoService {
 
     Optional<ProductoResumen> buscarPorCodigoBarras(String codigoBarras);
 
+    /** Siguiente código de barras interno libre (EAN-13 "20…"), ver {@code CodigoBarrasInterno}. */
+    String siguienteCodigoBarrasInterno();
+
     ProductoResumen crear(
             String codigoInterno, String codigoBarras, String nombre, String descripcion, String descripcionCorta,
             Long categoriaId, Long marcaId, Long unidadMedidaId, String imagenUrl);

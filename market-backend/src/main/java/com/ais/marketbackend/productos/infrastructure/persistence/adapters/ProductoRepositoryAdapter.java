@@ -57,6 +57,11 @@ public class ProductoRepositoryAdapter implements ProductoRepository {
     }
 
     @Override
+    public Optional<String> findMaxCodigoBarrasInterno() {
+        return jpaRepository.findMaxCodigoBarrasInterno();
+    }
+
+    @Override
     public List<Producto> findAll() {
         return jpaRepository.findAll().stream().map(mapper::toDomain).toList();
     }

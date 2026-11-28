@@ -44,10 +44,35 @@ class ApiException implements Exception {
 
   bool get isUnauthorized => status == 401;
 
+  /// Conexión que se cortó DESPUÉS de abrirse — típicamente una conexión
+  /// persistente que Android o la red móvil cerraron mientras la app estaba
+  /// en segundo plano, reutilizada en la primera petición al volver. Dio solo
+  /// traduce a `connectionError` los fallos al ABRIR la conexión; éstos le
+  /// llegan como `unknown` con un `HttpException`/`SocketException` adentro
+  /// ("Connection closed before full header was received", "Connection
+  /// reset by peer"…) y antes se mostraban como "Ocurrió un error
+  /// inesperado". Se detecta por nombre de tipo y texto para no importar
+  /// `dart:io` (rompería el build web).
+  static bool esConexionCortada(DioException error) {
+    if (error.type != DioExceptionType.unknown || error.response != null) {
+      return false;
+    }
+    final causa = error.error;
+    if (causa == null) return false;
+    final tipo = causa.runtimeType.toString();
+    final texto = causa.toString().toLowerCase();
+    return tipo.contains('HttpException') ||
+        tipo.contains('SocketException') ||
+        texto.contains('connection closed') ||
+        texto.contains('connection reset') ||
+        texto.contains('broken pipe');
+  }
+
   factory ApiException.fromDioException(DioException error) {
     if (error.type == DioExceptionType.connectionError ||
         error.type == DioExceptionType.connectionTimeout ||
-        error.type == DioExceptionType.receiveTimeout) {
+        error.type == DioExceptionType.receiveTimeout ||
+        esConexionCortada(error)) {
       return ApiException(
         message: 'No se pudo conectar con el servidor.',
         isNetworkError: true,

@@ -200,7 +200,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       setState(() {
         _paso = _Paso.esperando;
-        _error = e.message;
+        _error = _textoError(e);
       });
     }
   }
@@ -312,7 +312,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       setState(() {
         _paso = _Paso.esperando;
-        _error = e.message;
+        _error = _textoError(e);
       });
     }
   }
@@ -500,7 +500,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       setState(() {
         _guardando = false;
-        _error = e.message;
+        _error = _textoError(e);
       });
     }
   }
@@ -625,9 +625,20 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       setState(() {
         _guardando = false;
-        _error = e.message;
+        _error = _textoError(e);
       });
     }
+  }
+
+  /// Mensaje del error + detalle técnico cuando ayuda a diagnosticar (red,
+  /// servidor caído, error inesperado). Los de negocio (400/409, p. ej.
+  /// "código de barras duplicado") ya son claros y van sin detalle.
+  String _textoError(ApiException e) {
+    final status = e.status;
+    final diagnosticable = e.isNetworkError || status == null || status >= 500;
+    final detalle = e.detalle;
+    if (!diagnosticable || detalle == null) return e.message;
+    return '${e.message}\nDetalle: $detalle';
   }
 
   String? _nombreMarcaElegida() {
@@ -714,7 +725,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       setState(() {
         _guardando = false;
-        _error = e.message;
+        _error = _textoError(e);
       });
     }
   }
@@ -774,7 +785,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       await accion();
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.message);
+      setState(() => _error = _textoError(e));
     }
   }
 

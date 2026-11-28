@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../auth/application/tiendas_provider.dart';
 import '../../auth/presentation/logout_confirm.dart';
+import '../../auth/presentation/titulo_con_tienda.dart';
+import 'cambiar_tienda.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/theme_notifier.dart';
 import '../../../shared/widgets/connectivity_badge.dart';
@@ -49,6 +52,7 @@ class PosScreen extends ConsumerWidget {
     final puedeVerIngresosGrupo =
         sesion?.can('INVENTARIO_INGRESOS_VER_GRUPO') ?? false;
     final puedeCrearProductos = sesion?.can('PRODUCTOS_CREAR') ?? false;
+    final puedeCambiarTienda = ref.watch(puedeCambiarTiendaProvider);
     final modoRapido = ref.watch(modoVentaRapidaProvider);
     final modoOscuro = ref.watch(themeModeProvider) == ThemeMode.dark;
     final colors = AppColors.of(context);
@@ -102,6 +106,12 @@ class PosScreen extends ConsumerWidget {
           etiqueta: 'Alta rápida de productos',
           onTap: () => context.push('/alta-rapida'),
         ),
+      if (puedeCambiarTienda)
+        _AccionPos(
+          icono: Icons.storefront_outlined,
+          etiqueta: 'Cambiar tienda',
+          onTap: () => cambiarTiendaConConfirmacion(context, ref),
+        ),
       _AccionPos(
         icono: Icons.print_outlined,
         etiqueta: 'Impresora',
@@ -119,7 +129,7 @@ class PosScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: colors.brand,
         foregroundColor: Colors.white,
-        title: const Text('POS · Nueva Venta'),
+        title: const TituloConTienda('POS · Nueva Venta'),
         actions: [
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 12),

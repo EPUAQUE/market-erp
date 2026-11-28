@@ -8,6 +8,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/util/decimal_input.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../auth/presentation/titulo_con_tienda.dart';
 import '../../inventario/application/inventario_ingresos_provider.dart';
 import '../../ventas/presentation/barcode_scanner_screen.dart';
 import '../application/alta_rapida_provider.dart';
@@ -639,7 +640,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       appBar: AppBar(
         backgroundColor: colors.brand,
         foregroundColor: Colors.white,
-        title: const Text('Alta rápida de productos'),
+        title: const TituloConTienda('Alta rápida de productos'),
         actions: [
           if (_creadosEnSesion > 0)
             Padding(

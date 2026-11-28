@@ -2021,3 +2021,16 @@ contraseña. Cambios sobre "Login con huella digital" (arriba):
   acceso — no se pide el selector de tienda cada vez.
 Riesgo aceptado: Android acepta CUALQUIER huella enrolada en el dispositivo;
 en tablets compartidas habrá que revisar este esquema.
+
+### Tienda activa visible y "Cambiar tienda" — built 2026-11-28
+
+El producto es un catálogo común; precio y existencia van a la tienda
+activa. Antes no se veía cuál era, el selector decía "Tienda #id" y — desde
+que se recuerda la última tienda (login persistente) — no había forma de
+cambiarla. Ahora: `TituloConTienda` muestra la tienda activa bajo el título
+del POS y del alta rápida; "Cambiar tienda" en el menú del POS (si hay más
+de una) limpia la tienda activa (el router lleva a `/tienda`) y vacía el
+carrito con confirmación. El selector usa `GET /tiendas` (sin permiso
+especial; el backend filtra por alcance → un admin global ve todas aunque
+`/me.tiendaIds` venga vacío) con fallback a los ids de la sesión sin red.
+La tienda recordada se valida con `canAccessTienda` (cubre alcance global).

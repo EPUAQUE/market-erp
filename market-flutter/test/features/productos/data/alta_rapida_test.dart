@@ -71,4 +71,63 @@ void main() {
     expect(consulta.precioVentaTienda, isNull);
     expect(consulta.sugerencia?.marca, 'Gamesa');
   });
+
+  group('precioSugeridoDesdeCosto', () {
+    Decimal d(String s) => Decimal.parse(s);
+
+    test('aplica el margen y redondea hacia arriba a Q0.25', () {
+      // 3.80 × 1.30 = 4.94 → 5.00
+      expect(precioSugeridoDesdeCosto(d('3.80'), d('0.30')), d('5.00'));
+      // 10 × 1.30 = 13.00 exacto → se queda en 13.00
+      expect(precioSugeridoDesdeCosto(d('10'), d('0.30')), d('13'));
+      // 1.00 × 1.30 = 1.30 → 1.50
+      expect(precioSugeridoDesdeCosto(d('1.00'), d('0.30')), d('1.50'));
+    });
+  });
+
+  group('precioMasComun', () {
+    PrecioTiendaGrupo p(int id, String precio) => PrecioTiendaGrupo(
+      tiendaId: id,
+      tiendaNombre: 'T$id',
+      precioVenta: Decimal.parse(precio),
+    );
+
+    test(
+      'elige el precio más repetido; en empate, el de la primera tienda',
+      () {
+        expect(
+          precioMasComun([p(1, '8.00'), p(2, '8.50'), p(3, '8.5')]),
+          Decimal.parse('8.50'),
+        );
+        expect(
+          precioMasComun([p(1, '7.00'), p(2, '9.00')]),
+          Decimal.parse('7.00'),
+        );
+        expect(precioMasComun([]), isNull);
+      },
+    );
+  });
+
+  test('ConsultaCodigoBarras parsea precios del grupo y margen', () {
+    final consulta = ConsultaCodigoBarras.fromJson({
+      'existente': null,
+      'configuracionTienda': null,
+      'sugerencia': null,
+      'preciosGrupo': [
+        {'tiendaId': 2, 'tiendaNombre': 'Zona 10', 'precioVenta': '8.50'},
+      ],
+      'margenSugerido': '0.35',
+    });
+    expect(consulta.preciosGrupo.single.tiendaNombre, 'Zona 10');
+    expect(consulta.margenSugerido, Decimal.parse('0.35'));
+  });
+
+  test(
+    'ConsultaCodigoBarras sin campos nuevos (backend viejo) usa defaults',
+    () {
+      final consulta = ConsultaCodigoBarras.fromJson({'existente': null});
+      expect(consulta.preciosGrupo, isEmpty);
+      expect(consulta.margenSugerido, margenSugeridoPorDefecto);
+    },
+  );
 }

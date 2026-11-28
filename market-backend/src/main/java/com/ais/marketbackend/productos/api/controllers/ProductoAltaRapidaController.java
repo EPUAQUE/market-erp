@@ -3,6 +3,7 @@ package com.ais.marketbackend.productos.api.controllers;
 import com.ais.marketbackend.productos.api.dtos.requests.AltaRapidaProductoRequest;
 import com.ais.marketbackend.productos.api.dtos.responses.AltaRapidaProductoResponse;
 import com.ais.marketbackend.productos.api.dtos.responses.ConsultaCodigoBarrasResponse;
+import com.ais.marketbackend.productos.api.dtos.responses.PrecioTiendaGrupoResponse;
 import com.ais.marketbackend.productos.api.dtos.responses.SugerenciaProductoResponse;
 import com.ais.marketbackend.productos.api.mappers.ProductoApiMapper;
 import com.ais.marketbackend.productos.api.mappers.ProductoTiendaApiMapper;
@@ -45,7 +46,12 @@ public class ProductoAltaRapidaController {
                 consulta.existente() == null ? null : productoMapper.toResponse(consulta.existente()),
                 consulta.configuracionTienda() == null
                         ? null : productoTiendaMapper.toResponse(consulta.configuracionTienda()),
-                toResponse(consulta.sugerencia())));
+                toResponse(consulta.sugerencia()),
+                consulta.preciosGrupo().stream()
+                        .map(p -> new PrecioTiendaGrupoResponse(
+                                p.tiendaId(), p.tiendaNombre(), p.precioVenta().toPlainString()))
+                        .toList(),
+                consulta.margenSugerido().toPlainString()));
     }
 
     @PostMapping

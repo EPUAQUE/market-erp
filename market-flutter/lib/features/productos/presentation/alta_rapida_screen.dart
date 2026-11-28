@@ -8,6 +8,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/util/decimal_input.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../inventario/application/inventario_ingresos_provider.dart';
 import '../../ventas/presentation/barcode_scanner_screen.dart';
 import '../application/alta_rapida_provider.dart';
 import '../application/catalogo_provider.dart';
@@ -39,6 +40,13 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   final _codigoInternoCtrl = TextEditingController();
   final _precioCtrl = TextEditingController();
   final _precioAsignarCtrl = TextEditingController();
+  final _costoCtrl = TextEditingController();
+
+  /// Último costo de compra en el grupo (producto existente sin asignar).
+  Decimal? _ultimoCosto;
+
+  /// Si el usuario tocó el precio, el costo deja de sobrescribirlo.
+  bool _precioEditadoAMano = false;
 
   _Paso _paso = _Paso.esperando;
   String _codigoActual = '';
@@ -71,7 +79,61 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _codigoInternoCtrl.dispose();
     _precioCtrl.dispose();
     _precioAsignarCtrl.dispose();
+    _costoCtrl.dispose();
     super.dispose();
+  }
+
+  /// Producto existente pero no asignado a esta tienda. Orden de preferencia:
+  /// 1) el precio más común en otras tiendas del grupo (viene en la consulta);
+  /// 2) último costo de compra en el grupo × (1 + margen). El costo vive en
+  /// `inventario` y se pide aparte (endpoint ya existente, requiere
+  /// `INVENTARIO_INGRESOS_VER_GRUPO`); si no hay permiso o falla, solo no se
+  /// sugiere — nunca bloquea el alta.
+  Future<void> _sugerirPrecioExistente(
+    int tiendaId,
+    ConsultaCodigoBarras consulta,
+  ) async {
+    final delGrupo = precioMasComun(consulta.preciosGrupo);
+    if (delGrupo != null) _precioAsignarCtrl.text = delGrupo.toString();
+
+    final puedeVerCostos =
+        ref
+            .read(authNotifierProvider)
+            .value
+            ?.can('INVENTARIO_INGRESOS_VER_GRUPO') ??
+        false;
+    if (!puedeVerCostos) return;
+    try {
+      final ingresos = await ref
+          .read(inventarioIngresosApiProvider)
+          .obtenerPorGrupo(
+            tiendaId: tiendaId,
+            productoId: consulta.existente!.id,
+          );
+      // Ya viene ordenado del más reciente al más viejo.
+      if (!mounted || ingresos.isEmpty || _consulta != consulta) return;
+      final costo = ingresos.first.costoUnitario;
+      setState(() => _ultimoCosto = costo);
+      if (_precioAsignarCtrl.text.trim().isEmpty) {
+        _precioAsignarCtrl.text = precioSugeridoDesdeCosto(
+          costo,
+          consulta.margenSugerido,
+        ).toString();
+      }
+    } on ApiException {
+      // Sin costo no hay sugerencia por costo — el resto sigue igual.
+    }
+  }
+
+  String _porcentaje(Decimal margen) =>
+      '${(margen * Decimal.fromInt(100)).toBigInt()} %';
+
+  void _alCambiarCosto(String texto) {
+    final costo = parseDecimalInput(texto);
+    final margen = _consulta?.margenSugerido ?? margenSugeridoPorDefecto;
+    setState(() {});
+    if (costo == null || costo <= Decimal.zero || _precioEditadoAMano) return;
+    _precioCtrl.text = precioSugeridoDesdeCosto(costo, margen).toString();
   }
 
   Future<void> _abrirCamara(int tiendaId) async {
@@ -102,8 +164,12 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         _precioAsignarCtrl.clear();
         setState(() {
           _consulta = consulta;
+          _ultimoCosto = null;
           _paso = _Paso.existente;
         });
+        if (consulta.precioVentaTienda == null) {
+          await _sugerirPrecioExistente(tiendaId, consulta);
+        }
         return;
       }
       await _prepararFormulario(limpio, consulta.sugerencia);
@@ -128,6 +194,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _nombreCtrl.text = sugerencia?.nombreConPresentacion ?? '';
     _codigoInternoCtrl.text = codigo.length <= 40 ? codigo : '';
     _precioCtrl.clear();
+    _costoCtrl.clear();
+    _precioEditadoAMano = false;
     _imagenUrl = sugerencia?.imagenUrl;
     _fotoBytes = null;
     _fotoNombre = null;
@@ -523,6 +591,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           style: TextStyle(color: colors.pending),
         ),
         if (puedeAsignar) ...[
+          ..._sugerenciasExistente(colors),
           const SizedBox(height: 8),
           TextField(
             controller: _precioAsignarCtrl,
@@ -557,6 +626,41 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         icon: const Icon(Icons.skip_next),
         label: const Text('Escanear siguiente'),
       ),
+    ];
+  }
+
+  /// Chips tocables que llenan el precio: uno por tienda del grupo que ya
+  /// vende el producto y, si hay, uno por último costo + margen.
+  List<Widget> _sugerenciasExistente(AppColors colors) {
+    final consulta = _consulta;
+    if (consulta == null) return const [];
+    final costo = _ultimoCosto;
+    final chips = <Widget>[
+      for (final p in consulta.preciosGrupo)
+        ActionChip(
+          avatar: const Icon(Icons.storefront_outlined, size: 18),
+          label: Text('${p.tiendaNombre}: Q ${p.precioVenta}'),
+          onPressed: () => _precioAsignarCtrl.text = p.precioVenta.toString(),
+        ),
+      if (costo != null)
+        ActionChip(
+          avatar: const Icon(Icons.local_shipping_outlined, size: 18),
+          label: Text(
+            'Costo Q $costo + ${_porcentaje(consulta.margenSugerido)} = '
+            'Q ${precioSugeridoDesdeCosto(costo, consulta.margenSugerido)}',
+          ),
+          onPressed: () => _precioAsignarCtrl.text = precioSugeridoDesdeCosto(
+            costo,
+            consulta.margenSugerido,
+          ).toString(),
+        ),
+    ];
+    if (chips.isEmpty) return const [];
+    return [
+      const SizedBox(height: 8),
+      Text('Precio sugerido:', style: TextStyle(color: colors.textMuted)),
+      const SizedBox(height: 4),
+      Wrap(spacing: 8, runSpacing: 4, children: chips),
     ];
   }
 
@@ -735,6 +839,19 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       ),
       const SizedBox(height: 12),
       TextField(
+        controller: _costoCtrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: 'Costo (opcional, de la factura)',
+          prefixText: 'Q ',
+          helperText:
+              'Calcula el precio con ${_porcentaje(_consulta?.margenSugerido ?? margenSugeridoPorDefecto)} '
+              'de margen, redondeado a Q0.25. No se guarda.',
+        ),
+        onChanged: _alCambiarCosto,
+      ),
+      const SizedBox(height: 12),
+      TextField(
         controller: _precioCtrl,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: const InputDecoration(
@@ -743,6 +860,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           helperText:
               'Sin precio, el producto se crea pero no aparece en el POS.',
         ),
+        onChanged: (_) => _precioEditadoAMano = true,
       ),
       const SizedBox(height: 12),
       TextField(

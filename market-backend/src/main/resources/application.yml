@@ -153,6 +153,10 @@ app:
     # PasswordResetMailSenderImpl para armar el enlace del correo de "olvidé mi
     # contraseña". Mismo SMTP (ALERT_SMTP_*) que AlertaEmailService, sin config nueva.
     password-reset-url: ${FRONTEND_PASSWORD_RESET_URL:https://inven365.com.gt/restablecer-password}
+  alta-rapida:
+    # Margen sobre costo que la app usa para sugerir precio de venta (último
+    # costo de compra o costo tecleado × (1 + margen)). 0.30 = 30 %.
+    margen-sugerido: ${ALTA_RAPIDA_MARGEN_SUGERIDO:0.30}
   catalogo-externo:
     # Alta rápida por escaneo (app Flutter): sugiere nombre/marca/imagen desde
     # Open Food Facts cuando el código de barras no existe en el catálogo propio.

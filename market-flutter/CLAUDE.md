@@ -1968,3 +1968,17 @@ son de credenciales ya no se muestran como "Usuario o contraseña
 incorrectos". **Bug corregido**: `reanudarConHuella()` borraba la contraseña
 guardada y desactivaba la huella ante cualquier error, incluido un fallo de
 red — ahora, sin red, la conserva y el login muestra el error de conexión.
+
+### Precio sugerido en el alta rápida — built 2026-11-28
+
+Sin fuentes públicas de precios para Guatemala (Open Prices no tiene datos;
+scrapear supermercados se descartó por términos de uso), el precio sale de
+datos propios. Producto existente no asignado a esta tienda: el backend
+devuelve `preciosGrupo` (precio vigente en las OTRAS tiendas del grupo,
+`productos` → `TiendaService`, sin ciclo de módulos) y la app pide el último
+costo de compra al endpoint ya existente de ingresos por grupo (vive en
+`inventario`, que ya depende de `productos` — por eso lo compone el cliente
+y no el backend). Producto nuevo: campo "Costo (opcional)" que no se guarda.
+Regla: `costo × (1 + margen)` redondeado hacia arriba a Q0.25
+(`precioSugeridoDesdeCosto`); margen global `app.alta-rapida.margen-sugerido`
+(`ALTA_RAPIDA_MARGEN_SUGERIDO`, 0.30). Margen por categoría: no hecho.

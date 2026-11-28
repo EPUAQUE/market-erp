@@ -7,6 +7,11 @@ final altaRapidaApiProvider = Provider<AltaRapidaApi>(
   (ref) => AltaRapidaApi(ApiClient.instance),
 );
 
+/// Si el servidor tiene la IA de fotos configurada (se consulta una vez).
+final analisisFotoDisponibleProvider = FutureProvider<bool>(
+  (ref) => ref.watch(altaRapidaApiProvider).analisisFotoDisponible(),
+);
+
 /// Solo activas — no tiene sentido crear un producto con una marca dada de baja.
 final marcasActivasProvider = FutureProvider<List<OpcionCatalogo>>((ref) async {
   final marcas = await ref.watch(altaRapidaApiProvider).listarMarcas();

@@ -189,4 +189,20 @@ void main() {
       expect(texto!.length, 100);
     });
   });
+
+  test('AnalisisFoto parsea la sugerencia de la IA y arma el nombre', () {
+    final a = AnalisisFoto.fromJson({
+      'nombre': 'Champú anti comezón',
+      'marca': 'Head & Shoulders',
+      'marcaId': 10,
+      'presentacion': '650 ml',
+      'categoriaId': 2,
+      'unidadMedidaId': null,
+      'fuente': 'ChatGPT',
+    });
+    expect(a.marcaId, 10);
+    expect(a.unidadMedidaId, isNull);
+    expect(a.nombreConPresentacion, 'Champú anti comezón 650 ml');
+    expect(a.fuente, 'ChatGPT');
+  });
 }

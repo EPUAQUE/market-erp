@@ -157,6 +157,14 @@ app:
     # Margen sobre costo que la app usa para sugerir precio de venta (último
     # costo de compra o costo tecleado × (1 + margen)). 0.30 = 30 %.
     margen-sugerido: ${ALTA_RAPIDA_MARGEN_SUGERIDO:0.30}
+  ia:
+    # Identificación de productos por foto en el alta rápida (ChatGPT /
+    # OpenAI Responses API). Sin API key la función queda APAGADA y la app no
+    # muestra el botón. La key solo vive en el servidor — nunca en la app.
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-6.2-astra}
+      timeout: ${OPENAI_TIMEOUT:PT45S}
   catalogo-externo:
     # Alta rápida por escaneo (app Flutter): sugiere nombre/marca/imagen desde
     # Open Food Facts cuando el código de barras no existe en el catálogo propio.

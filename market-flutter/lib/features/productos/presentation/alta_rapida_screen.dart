@@ -83,6 +83,10 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
 
   final _lector = const LectorTextoFoto();
   bool _leyendoTexto = false;
+  bool _analizandoIa = false;
+
+  /// "Datos sugeridos por ChatGPT…" tras usar la IA en el producto actual.
+  String? _avisoIa;
 
   /// Líneas que el OCR encontró en la foto, de letra más grande a más chica.
   List<String> _textoDetectado = const [];
@@ -331,6 +335,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _fotoBytes = null;
     _fotoNombre = null;
     _textoDetectado = const [];
+    _avisoIa = null;
     _leyendoTexto = false;
     _marcaSugeridaSinCoincidencia = null;
 
@@ -1078,6 +1083,75 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     ];
   }
 
+  /// Botón "Llenar con IA" (solo con foto propia y servidor configurado) y,
+  /// tras usarlo, el aviso de que los datos son sugeridos.
+  List<Widget> _bloqueIa(AppColors colors) {
+    final disponible = ref.watch(analisisFotoDisponibleProvider).value ?? false;
+    if (!disponible || _fotoBytes == null) return const [];
+    return [
+      const SizedBox(height: 8),
+      FilledButton.tonalIcon(
+        onPressed: _analizandoIa || _guardando ? null : _analizarConIa,
+        icon: _analizandoIa
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.auto_awesome),
+        label: Text(
+          _analizandoIa ? 'Analizando la foto…' : 'Llenar con IA (ChatGPT)',
+        ),
+      ),
+      if (_avisoIa != null) ...[
+        const SizedBox(height: 4),
+        Text(_avisoIa!, style: TextStyle(color: colors.success, fontSize: 12)),
+      ],
+    ];
+  }
+
+  /// Manda la foto a ChatGPT (vía backend) y llena nombre, marca, categoría
+  /// y unidad con lo que devuelva. Solo sobrescribe lo que la IA trajo; lo
+  /// demás queda como estaba. El usuario siempre revisa antes de guardar.
+  Future<void> _analizarConIa() async {
+    final bytes = _fotoBytes;
+    if (bytes == null) return;
+    setState(() {
+      _analizandoIa = true;
+      _error = null;
+      _avisoIa = null;
+    });
+    try {
+      final r = await ref
+          .read(altaRapidaApiProvider)
+          .analizarFoto(bytes: bytes, nombreArchivo: _fotoNombre ?? 'foto.jpg');
+      if (!mounted) return;
+      final nombre = r.nombreConPresentacion;
+      if (nombre != null) _nombreCtrl.text = nombre;
+      setState(() {
+        _analizandoIa = false;
+        if (r.marcaId != null) {
+          _marcaId = r.marcaId;
+          _marcaSugeridaSinCoincidencia = null;
+        } else if (r.marca != null) {
+          // Reusa el aviso "Marca sugerida… (no existe) [Crear marca]".
+          _marcaSugeridaSinCoincidencia = r.marca;
+        }
+        if (r.categoriaId != null) _categoriaId = r.categoriaId;
+        if (r.unidadMedidaId != null) _unidadId = r.unidadMedidaId;
+        _avisoIa =
+            'Datos sugeridos por ${r.fuente ?? 'la IA'} — revísalos antes '
+            'de guardar.';
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _analizandoIa = false;
+        _error = _textoError(e);
+      });
+    }
+  }
+
   List<Widget> _bloqueTextoDetectado(AppColors colors) {
     if (_leyendoTexto) {
       return [
@@ -1219,6 +1293,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
                         _fotoBytes = null;
                         _fotoNombre = null;
                         _textoDetectado = const [];
+                        _avisoIa = null;
                       }),
                 icon: const Icon(Icons.close),
                 label: const Text('Quitar'),
@@ -1268,6 +1343,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       ),
       const SizedBox(height: 16),
       _bloqueFoto(colors, puedeSubirFoto),
+      ..._bloqueIa(colors),
       ..._bloqueTextoDetectado(colors),
       const SizedBox(height: 12),
       TextField(

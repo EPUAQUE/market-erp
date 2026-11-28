@@ -81,6 +81,11 @@ services:
       ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
       ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      # Identificación de productos por foto con ChatGPT (alta rápida).
+      # Opcional: sin OPENAI_API_KEY la función queda apagada y la app no
+      # muestra el botón. Cada análisis se cobra en la cuenta de OpenAI.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6.2-astra}
     volumes:
       - ./deploy/certs:/certs:ro
       # Volumen nombrado (no bind mount) a propósito: Docker inicializa su

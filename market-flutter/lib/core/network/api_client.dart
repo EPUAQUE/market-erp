@@ -76,6 +76,22 @@ class ApiClient {
         handler.next(options);
       },
       onError: (error, handler) async {
+        // Conexión persistente cortada mientras la app estaba en segundo
+        // plano: un reintento abre una conexión nueva y casi siempre pasa.
+        // Solo GET (idempotente) y solo una vez — un POST pudo haber llegado
+        // al servidor antes del corte y repetirlo podría duplicar el alta.
+        if (ApiException.esConexionCortada(error) &&
+            error.requestOptions.method.toUpperCase() == 'GET' &&
+            error.requestOptions.extra['reintentoConexion'] != true) {
+          try {
+            final reintento = error.requestOptions
+              ..extra['reintentoConexion'] = true;
+            final response = await dio.fetch(reintento);
+            return handler.resolve(response);
+          } on DioException catch (retryError) {
+            return handler.next(retryError);
+          }
+        }
         final requiresAuth =
             error.requestOptions.extra['requiresAuth'] != false;
         final isAuthEndpoint = error.requestOptions.path.contains('/auth/');

@@ -132,6 +132,48 @@ void main() {
     });
   });
 
+  group('conexión cortada después de abrirse', () {
+    DioException cortada(Object causa) => DioException(
+      requestOptions: RequestOptions(path: '/api/v1/productos'),
+      type: DioExceptionType.unknown,
+      error: causa,
+    );
+
+    test('HttpException "Connection closed" se trata como error de red', () {
+      final e = cortada(
+        const HttpException(
+          'Connection closed before full header was received',
+        ),
+      );
+      expect(ApiException.esConexionCortada(e), isTrue);
+      final excepcion = ApiException.fromDioException(e);
+      expect(excepcion.isNetworkError, isTrue);
+      expect(excepcion.message, 'No se pudo conectar con el servidor.');
+    });
+
+    test('SocketException "Connection reset by peer" también', () {
+      expect(
+        ApiException.esConexionCortada(
+          cortada(const SocketException('Connection reset by peer')),
+        ),
+        isTrue,
+      );
+    });
+
+    test('un unknown cualquiera (p. ej. error de parseo) NO', () {
+      expect(
+        ApiException.esConexionCortada(cortada(const FormatException('x'))),
+        isFalse,
+      );
+      expect(
+        ApiException.fromDioException(
+          cortada(const FormatException('x')),
+        ).isNetworkError,
+        isFalse,
+      );
+    });
+  });
+
   group('isUnauthorized', () {
     test('es true solo con status 401', () {
       expect(ApiException(message: 'x', status: 401).isUnauthorized, isTrue);

@@ -130,4 +130,40 @@ void main() {
       expect(consulta.margenSugerido, margenSugeridoPorDefecto);
     },
   );
+
+  group('validarExistenciaInicial', () {
+    ({ExistenciaInicial? valor, String? error}) v(
+      String cantidad,
+      String costo, {
+      bool tienePrecio = true,
+    }) => validarExistenciaInicial(
+      cantidadTexto: cantidad,
+      costoTexto: costo,
+      tienePrecio: tienePrecio,
+    );
+
+    test('vacía = no registrar existencia, sin error', () {
+      final r = v('', '');
+      expect(r.valor, isNull);
+      expect(r.error, isNull);
+    });
+
+    test('válida devuelve cantidad y costo (acepta coma decimal)', () {
+      final r = v('24', '3,80');
+      expect(r.error, isNull);
+      expect(r.valor!.cantidad, Decimal.fromInt(24));
+      expect(r.valor!.costo, Decimal.parse('3.80'));
+    });
+
+    test('rechaza cantidad no entera o cero', () {
+      expect(v('2.5', '1').error, contains('entero'));
+      expect(v('0', '1').error, contains('entero'));
+    });
+
+    test('exige precio y costo, y costo con máximo 2 decimales', () {
+      expect(v('5', '1', tienePrecio: false).error, contains('precio'));
+      expect(v('5', '').error, contains('costo'));
+      expect(v('5', '1.234').error, contains('2 decimales'));
+    });
+  });
 }

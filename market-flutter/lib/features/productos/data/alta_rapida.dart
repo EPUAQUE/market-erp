@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import '../../../core/util/decimal_input.dart';
 
 /// Marca o unidad de medida — mismo shape (`id`, `nombre`, `estado`) en
 /// `GET /marcas` y `GET /unidades-medida` (market-backend).
@@ -154,6 +155,48 @@ class ConsultaCodigoBarras {
   /// Solo viene con datos si el producto existe pero no está en esta tienda.
   final List<PrecioTiendaGrupo> preciosGrupo;
   final Decimal margenSugerido;
+}
+
+typedef ExistenciaInicial = ({Decimal cantidad, Decimal costo});
+
+/// Valida los campos de existencia inicial con las mismas reglas que el
+/// backend (`RegistrarMovimientoRequest`), para avisar ANTES de crear el
+/// producto y no dejarlo a medias. Cantidad vacía = no registrar existencia
+/// (`valor` y `error` en null).
+({ExistenciaInicial? valor, String? error}) validarExistenciaInicial({
+  required String cantidadTexto,
+  required String costoTexto,
+  required bool tienePrecio,
+}) {
+  if (cantidadTexto.trim().isEmpty) return (valor: null, error: null);
+  final cantidad = parseDecimalInput(cantidadTexto);
+  if (cantidad == null || cantidad <= Decimal.zero || !cantidad.isInteger) {
+    return (
+      valor: null,
+      error: 'La existencia debe ser un número entero mayor que 0.',
+    );
+  }
+  if (!tienePrecio) {
+    return (
+      valor: null,
+      error:
+          'Para registrar existencia el producto necesita precio de venta '
+          '(sin precio no queda asignado a la tienda).',
+    );
+  }
+  final costo = parseDecimalInput(costoTexto);
+  if (costo == null || costo < Decimal.zero) {
+    return (
+      valor: null,
+      error:
+          'Para registrar existencia escribe el costo unitario — '
+          'se usa para el costo del inventario y las utilidades.',
+    );
+  }
+  if (costo.scale > 2) {
+    return (valor: null, error: 'El costo no puede tener más de 2 decimales.');
+  }
+  return (valor: (cantidad: cantidad, costo: costo), error: null);
 }
 
 final margenSugeridoPorDefecto = Decimal.parse('0.30');

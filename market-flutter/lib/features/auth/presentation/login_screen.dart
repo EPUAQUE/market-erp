@@ -130,6 +130,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else if (error.status == 429) {
         mensaje = error.message;
         detalle = null;
+      } else if (error.message == ApiException.mensajeServidorNoDisponible) {
+        mensaje = error.message;
       } else {
         mensaje = 'No se pudo iniciar sesión.';
       }

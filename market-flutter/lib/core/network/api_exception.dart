@@ -64,10 +64,26 @@ class ApiException implements Exception {
         detalle: _describir(error),
       );
     }
+    final status = error.response?.statusCode;
     return ApiException(
-      message: 'Ocurrió un error inesperado.',
-      status: error.response?.statusCode,
+      message: _esProxySinBackend(status)
+          ? mensajeServidorNoDisponible
+          : 'Ocurrió un error inesperado.',
+      status: status,
       detalle: _describir(error),
     );
   }
+
+  static const mensajeServidorNoDisponible =
+      'El servidor se está reiniciando o no está disponible. '
+      'Intenta de nuevo en un momento.';
+
+  /// 502/503/504 SIN cuerpo JSON del backend = respondió el proxy (Caddy)
+  /// porque el backend no estaba escuchando — típicamente durante el
+  /// minuto que tarda en arrancar tras un despliegue. Solo cambia el
+  /// mensaje: `isNetworkError` queda en `false` a propósito para no alterar
+  /// la lógica offline (cola de ventas/sync), que ya se decide por tipo de
+  /// error de conexión.
+  static bool _esProxySinBackend(int? status) =>
+      status == 502 || status == 503 || status == 504;
 }

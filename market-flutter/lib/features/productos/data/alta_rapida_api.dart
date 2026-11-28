@@ -129,6 +129,29 @@ class AltaRapidaApi {
     );
   }
 
+  /// Existencia y costo promedio actuales del producto en la tienda
+  /// (`GET /inventario/tiendas/{t}/productos/{p}`, `INVENTARIO_VER`).
+  /// `null` si no se pudo consultar — la pantalla solo deja de mostrarla.
+  Future<({Decimal existencia, Decimal costoPromedio})?> inventarioActual({
+    required int tiendaId,
+    required int productoId,
+  }) async {
+    try {
+      return await _client.get<({Decimal existencia, Decimal costoPromedio})>(
+        '/api/v1/inventario/tiendas/$tiendaId/productos/$productoId',
+        parser: (data) {
+          final json = data as Map<String, dynamic>;
+          return (
+            existencia: Decimal.parse(json['existenciaActual'] as String),
+            costoPromedio: Decimal.parse(json['costoPromedioActual'] as String),
+          );
+        },
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Existencia inicial: movimiento `AJUSTE_POSITIVO` en el kardex
   /// (`POST /inventario/tiendas/{id}/movimientos`, `INVENTARIO_AJUSTAR`).
   /// El backend exige cantidad entera > 0, costo con máx. 2 decimales, y que

@@ -2081,3 +2081,12 @@ nombres de categorías/unidades. Modelo configurable (`OPENAI_MODEL`, default
 `gpt-6.2-astra`). Sin probar contra OpenAI real (sin key al construirlo).
 Elegido sobre "ChatGPT por número de código de barras": un LLM sin base de
 códigos inventa productos; con búsqueda web no supera a la web misma.
+
+### Sumar unidades a un producto existente — built 2026-11-28
+
+En el alta rápida, un producto ya asignado a la tienda muestra la existencia
+actual (`GET /inventario/tiendas/{t}/productos/{p}`) y "Unidades a agregar"
++ costo unitario (prellenado con el costo promedio actual) → movimiento
+`AJUSTE_POSITIVO` con las mismas validaciones que la existencia inicial.
+Solo suma (decisión del cliente); corregir hacia abajo queda fuera. Requiere
+`INVENTARIO_AJUSTAR`. Mercadería con factura sigue siendo una compra.

@@ -76,7 +76,7 @@ class CompraRecepcionE2EIT {
         String compraJson = apoyo.doPost("/api/v1/compras/tiendas/" + tiendaId + "/" + compraId + "/recibir", null, token)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("RECIBIDA"))
-                .andExpect(jsonPath("$.total").value("120.0000"))
+                .andExpect(jsonPath("$.total").value("120.00"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();

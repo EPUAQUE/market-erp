@@ -83,7 +83,7 @@ class VentaCreditoCobroE2EIT {
                 apoyo.doGet("/api/v1/cuentas-por-cobrar/tiendas/" + tiendaId + "/por-venta/" + ventaId, token)
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.estado").value("PENDIENTE"))
-                        .andExpect(jsonPath("$.saldoPendiente").value("40.0000")));
+                        .andExpect(jsonPath("$.saldoPendiente").value("40.00")));
 
         apoyo.doPost(
                 "/api/v1/cuentas-por-cobrar/tiendas/" + tiendaId + "/" + cuentaId + "/cobros",
@@ -91,7 +91,7 @@ class VentaCreditoCobroE2EIT {
                 token)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("PENDIENTE"))
-                .andExpect(jsonPath("$.saldoPendiente").value("25.0000"));
+                .andExpect(jsonPath("$.saldoPendiente").value("25.00"));
 
         apoyo.doPost(
                 "/api/v1/cuentas-por-cobrar/tiendas/" + tiendaId + "/" + cuentaId + "/cobros",
@@ -99,7 +99,7 @@ class VentaCreditoCobroE2EIT {
                 token)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("COBRADA"))
-                .andExpect(jsonPath("$.saldoPendiente").value("0.0000"));
+                .andExpect(jsonPath("$.saldoPendiente").value("0.00"));
 
         String finalJson = apoyo.doGet("/api/v1/cuentas-por-cobrar/tiendas/" + tiendaId + "/" + cuentaId, token)
                 .andExpect(status().isOk())

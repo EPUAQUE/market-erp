@@ -51,6 +51,11 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   final _existenciaAsignarCtrl = TextEditingController();
   final _costoAsignarCtrl = TextEditingController();
 
+  /// "Sumar unidades" a un producto que ya está en la tienda.
+  final _sumarCtrl = TextEditingController();
+  final _costoSumarCtrl = TextEditingController();
+  Decimal? _existenciaActual;
+
   /// Último costo de compra en el grupo (producto existente sin asignar).
   Decimal? _ultimoCosto;
 
@@ -107,6 +112,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _existenciaCtrl.dispose();
     _existenciaAsignarCtrl.dispose();
     _costoAsignarCtrl.dispose();
+    _sumarCtrl.dispose();
+    _costoSumarCtrl.dispose();
     _copiasEtiquetaCtrl.dispose();
     super.dispose();
   }
@@ -296,13 +303,18 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         _precioAsignarCtrl.clear();
         _existenciaAsignarCtrl.clear();
         _costoAsignarCtrl.clear();
+        _sumarCtrl.clear();
+        _costoSumarCtrl.clear();
         setState(() {
           _consulta = consulta;
           _ultimoCosto = null;
+          _existenciaActual = null;
           _paso = _Paso.existente;
         });
         if (consulta.precioVentaTienda == null) {
           await _sugerirPrecioExistente(tiendaId, consulta);
+        } else {
+          await _cargarExistencia(tiendaId, consulta.existente!.id);
         }
         return;
       }
@@ -951,6 +963,124 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     }
   }
 
+  /// Existencia y costo promedio actuales; el costo promedio (si > 0)
+  /// prellena el costo unitario de lo que se va a sumar.
+  Future<void> _cargarExistencia(int tiendaId, int productoId) async {
+    final inv = await ref
+        .read(altaRapidaApiProvider)
+        .inventarioActual(tiendaId: tiendaId, productoId: productoId);
+    if (!mounted || inv == null || _consulta?.existente?.id != productoId) {
+      return;
+    }
+    setState(() => _existenciaActual = inv.existencia);
+    if (_costoSumarCtrl.text.trim().isEmpty &&
+        inv.costoPromedio > Decimal.zero) {
+      _costoSumarCtrl.text = inv.costoPromedio.toString();
+    }
+  }
+
+  List<Widget> _bloqueSumarExistencia(
+    AppColors colors,
+    int tiendaId,
+    ProductoExistente p,
+  ) {
+    final actual = _existenciaActual;
+    final aSumar = int.tryParse(_sumarCtrl.text.trim());
+    return [
+      Text(
+        actual == null
+            ? 'Existencia actual: …'
+            : 'Existencia actual: $actual unidades',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _sumarCtrl,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          labelText: 'Unidades a agregar',
+          prefixText: '+ ',
+          helperText: actual != null && aSumar != null && aSumar > 0
+              ? 'Quedarán ${actual + Decimal.fromInt(aSumar)} unidades'
+              : null,
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _costoSumarCtrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(
+          labelText: 'Costo unitario de lo que agregas',
+          prefixText: 'Q ',
+          helperText: 'Prellenado con el costo promedio actual.',
+        ),
+      ),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        onPressed: _guardando ? null : () => _sumarExistencia(tiendaId, p),
+        icon: const Icon(Icons.add),
+        label: const Text('Agregar a la existencia'),
+      ),
+      const SizedBox(height: 8),
+    ];
+  }
+
+  /// Ajuste positivo (mismas reglas que la existencia inicial: entero > 0,
+  /// costo obligatorio ≤ 2 decimales). Tras guardar pasa al siguiente
+  /// escaneo, como el resto del alta rápida.
+  Future<void> _sumarExistencia(int tiendaId, ProductoExistente p) async {
+    if (_sumarCtrl.text.trim().isEmpty) {
+      setState(() => _error = 'Escribe cuántas unidades agregar.');
+      return;
+    }
+    final validacion = validarExistenciaInicial(
+      cantidadTexto: _sumarCtrl.text,
+      costoTexto: _costoSumarCtrl.text,
+      tienePrecio: true,
+    );
+    final valor = validacion.valor;
+    if (validacion.error != null || valor == null) {
+      setState(() => _error = validacion.error);
+      return;
+    }
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(altaRapidaApiProvider)
+          .registrarExistenciaInicial(
+            tiendaId: tiendaId,
+            productoId: p.id,
+            cantidad: valor.cantidad,
+            costoUnitario: valor.costo,
+          );
+      if (!mounted) return;
+      ref.invalidate(catalogoProvider(tiendaId));
+      final actual = _existenciaActual;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Se agregaron ${valor.cantidad} a "${p.nombre}"'
+            '${actual == null ? '' : ' — existencia: ${actual + valor.cantidad}'}.',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      setState(() => _guardando = false);
+      _siguiente(tiendaId);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        _error = _textoError(e);
+      });
+    }
+  }
+
   List<Widget> _vistaExistente(AppColors colors, int tiendaId) {
     final consulta = _consulta!;
     final p = consulta.existente!;
@@ -1020,6 +1150,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         ],
         const SizedBox(height: 8),
       ],
+      if (precio != null && puedeAjustarInventario)
+        ..._bloqueSumarExistencia(colors, tiendaId, p),
       if (p.imagenUrl == null && puedeAsignar) ...[
         Text(
           'Este producto no tiene foto.',

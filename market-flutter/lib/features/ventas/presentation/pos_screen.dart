@@ -103,6 +103,11 @@ class PosScreen extends ConsumerWidget {
           onTap: () => context.push('/alta-rapida'),
         ),
       _AccionPos(
+        icono: Icons.print_outlined,
+        etiqueta: 'Impresora',
+        onTap: () => context.push('/impresora'),
+      ),
+      _AccionPos(
         icono: Icons.logout,
         etiqueta: 'Salir',
         onTap: () => cerrarSesionConConfirmacion(context, ref),

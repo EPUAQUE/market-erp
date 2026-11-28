@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../clientes/data/cliente.dart';
 import '../../clientes/presentation/cliente_selector_sheet.dart';
+import '../../impresion/application/impresora_provider.dart';
+import '../../impresion/data/impresora_usb.dart';
+import '../../impresion/domain/ticket_venta.dart';
 import '../application/checkout_notifier.dart';
 import '../data/venta_api.dart';
 import '../domain/carrito.dart';
@@ -90,26 +93,85 @@ class _CobroSheetState extends ConsumerState<CobroSheet> {
           clienteId: _clienteCredito?.id,
           clientePendienteLocalId: _clienteCredito?.pendienteLocalId,
           desglose: _metodo == MetodoPago.mixto ? _desgloseMixto : null,
+          montoRecibido: _metodo == MetodoPago.efectivo ? _montoRecibido : null,
+          clienteNombre: _clienteCredito?.nombre,
+          clienteNit: _clienteCredito?.nit,
         );
+  }
+
+  /// La hoja ya se cerró cuando esto corre — por eso recibe el messenger y
+  /// los colores capturados antes del `pop`. Un fallo de impresión nunca
+  /// deshace la venta: solo avisa y ofrece reintentar.
+  Future<void> _imprimirTicket(
+    ImpresionTickets impresion,
+    TicketVenta ticket,
+    ScaffoldMessengerState messenger,
+    AppColors colors,
+  ) async {
+    Future<void> intentar() async {
+      try {
+        await impresion.imprimir(ticket);
+      } on ImpresoraUsbException catch (e) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Venta completada, pero no se imprimió: ${e.message}',
+            ),
+            backgroundColor: colors.danger,
+            duration: const Duration(seconds: 8),
+            action: SnackBarAction(
+              label: 'REINTENTAR',
+              textColor: Colors.white,
+              onPressed: intentar,
+            ),
+          ),
+        );
+      }
+    }
+
+    await intentar();
+  }
+
+  void _alCompletarVenta(TicketVenta? ticket, AppColors colors) {
+    final messenger = ScaffoldMessenger.of(context);
+    final impresion = ref.read(impresionTicketsProvider);
+    final config = ref.read(configImpresoraProvider).value;
+    final puedeImprimir =
+        ticket != null &&
+        impresionUsbSoportada &&
+        (config?.tieneImpresora ?? false);
+    final automatico = puedeImprimir && config!.imprimirAutomatico;
+
+    ref.read(checkoutProvider.notifier).reset();
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Venta completada.'),
+        backgroundColor: colors.primary,
+        action: puedeImprimir && !automatico
+            ? SnackBarAction(
+                label: 'IMPRIMIR TICKET',
+                textColor: Colors.white,
+                onPressed: () =>
+                    _imprimirTicket(impresion, ticket, messenger, colors),
+              )
+            : null,
+      ),
+    );
+    if (automatico) _imprimirTicket(impresion, ticket, messenger, colors);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     ref.listen(checkoutProvider, (previous, next) {
-      if (next.ventaCompletada) {
-        ref.read(checkoutProvider.notifier).reset();
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Venta completada.'),
-            backgroundColor: colors.primary,
-          ),
-        );
-      }
+      if (next.ventaCompletada) _alCompletarVenta(next.ticket, colors);
     });
 
     final checkout = ref.watch(checkoutProvider);
+    // Se observa para que la config ya esté cargada al completar la venta
+    // (`_alCompletarVenta` la lee de forma síncrona).
+    ref.watch(configImpresoraProvider);
     final cambio = _metodo == MetodoPago.efectivo && _montoRecibido != null
         ? calcularCambio(total: widget.total, montoRecibido: _montoRecibido!)
         : null;

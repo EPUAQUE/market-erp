@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/impresora_usb.dart';
+import '../domain/etiqueta_producto.dart';
 import '../domain/ticket_venta.dart';
 
 const _vendorIdKey = 'inven365-impresora-vendor-id';
@@ -123,6 +124,9 @@ class ImpresionTickets {
       );
 
   Future<void> imprimirPrueba() => _enviar(generarPrueba);
+
+  Future<void> imprimirEtiquetas(EtiquetaProducto etiqueta, {int copias = 1}) =>
+      _enviar((formato) => generarEtiquetas(etiqueta, formato, copias: copias));
 
   Future<void> _enviar(Uint8List Function(FormatoTicket) generar) async {
     final config = await _ref.read(configImpresoraProvider.future);

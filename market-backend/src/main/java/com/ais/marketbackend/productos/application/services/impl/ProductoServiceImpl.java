@@ -3,6 +3,7 @@ package com.ais.marketbackend.productos.application.services.impl;
 import com.ais.marketbackend.productos.application.dtos.ProductoResumen;
 import com.ais.marketbackend.productos.application.services.interfaces.ProductoService;
 import com.ais.marketbackend.productos.domain.exception.ProductoDuplicadoException;
+import com.ais.marketbackend.productos.domain.model.CodigoBarrasInterno;
 import com.ais.marketbackend.productos.domain.model.Producto;
 import com.ais.marketbackend.productos.domain.repository.ProductoRepository;
 import com.ais.marketbackend.shared.domain.Pagina;
@@ -32,6 +33,17 @@ public class ProductoServiceImpl implements ProductoService {
             return Optional.empty();
         }
         return productoRepository.findByCodigoBarras(codigoBarras.trim()).map(this::toResumen);
+    }
+
+    /**
+     * No reserva el código: dos dispositivos pidiendo a la vez pueden recibir
+     * el mismo, y el segundo en crear recibe 409 (código de barras duplicado,
+     * ver {@link #crear}) — basta con pedir otro. Aceptable para la frecuencia
+     * real de altas manuales; evita una tabla de secuencia aparte.
+     */
+    @Override
+    public String siguienteCodigoBarrasInterno() {
+        return CodigoBarrasInterno.siguiente(productoRepository.findMaxCodigoBarrasInterno());
     }
 
     @Override

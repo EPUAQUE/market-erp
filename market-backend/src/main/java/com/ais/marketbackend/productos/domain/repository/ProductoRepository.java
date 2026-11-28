@@ -17,6 +17,8 @@ public interface ProductoRepository {
 
     Optional<Producto> findByCodigoBarras(String codigoBarras);
 
+    Optional<String> findMaxCodigoBarrasInterno();
+
     /** Sin paginar — uso interno. El endpoint público usa la variante paginada. */
     List<Producto> findAll();
 

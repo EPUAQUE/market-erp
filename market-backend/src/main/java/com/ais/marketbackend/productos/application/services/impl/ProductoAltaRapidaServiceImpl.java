@@ -64,6 +64,11 @@ public class ProductoAltaRapidaServiceImpl implements ProductoAltaRapidaService 
         return new ConsultaCodigoBarras(null, null, sugerencia, List.of(), margenSugerido);
     }
 
+    @Override
+    public String siguienteCodigoInterno() {
+        return productoService.siguienteCodigoBarrasInterno();
+    }
+
     /**
      * Mismo alcance que la consulta de existencias por grupo
      * ({@code InventarioService.listarExistenciaPorGrupo}): {@code tiendaId} ya se

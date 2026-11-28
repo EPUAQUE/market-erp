@@ -95,4 +95,22 @@ class ProductoServiceImplTest {
         productoService.activar(1L);
         assertThat(producto.isActivo()).isTrue();
     }
+
+    @Test
+    void siguienteCodigoBarrasInternoParteDelMayorExistente() {
+        when(productoRepository.findMaxCodigoBarrasInterno()).thenReturn(Optional.of("2000000000015"));
+
+        assertThat(productoService.siguienteCodigoBarrasInterno()).isEqualTo("2000000000022");
+    }
+
+    @Test
+    void crearConCodigoDeBarrasDuplicadoLanzaProductoDuplicado() {
+        when(productoRepository.existsByCodigoInterno("P002")).thenReturn(false);
+        when(productoRepository.existsByCodigoBarras("2000000000015")).thenReturn(true);
+
+        assertThatThrownBy(() -> productoService.crear(
+                "P002", "2000000000015", "Aguacate", null, null, 1L, 2L, 3L, null))
+                .isInstanceOf(ProductoDuplicadoException.class)
+                .hasMessageContaining("código de barras");
+    }
 }

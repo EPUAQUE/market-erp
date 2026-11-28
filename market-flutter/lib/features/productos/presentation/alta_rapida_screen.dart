@@ -9,6 +9,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/util/decimal_input.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../auth/presentation/titulo_con_tienda.dart';
+import '../../impresion/application/impresora_provider.dart';
+import '../../impresion/data/impresora_usb.dart';
+import '../../impresion/domain/etiqueta_producto.dart';
 import '../../inventario/application/inventario_ingresos_provider.dart';
 import '../../ventas/presentation/barcode_scanner_screen.dart';
 import '../application/alta_rapida_provider.dart';
@@ -60,6 +63,11 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   bool _ultimoFueCamara = false;
   int _creadosEnSesion = 0;
 
+  /// El código actual lo generó el sistema (producto sin código de barras):
+  /// cambia los textos y propone imprimir etiqueta.
+  bool _codigoGenerado = false;
+  final _copiasEtiquetaCtrl = TextEditingController();
+
   // "Pegajosos": sobreviven entre productos.
   int? _categoriaId;
   int? _marcaId;
@@ -87,6 +95,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _existenciaCtrl.dispose();
     _existenciaAsignarCtrl.dispose();
     _costoAsignarCtrl.dispose();
+    _copiasEtiquetaCtrl.dispose();
     super.dispose();
   }
 
@@ -156,15 +165,116 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     await _consultar(tiendaId, codigo);
   }
 
+  /// Producto sin código de barras (frutas, pan, artículos sueltos): pide al
+  /// backend el siguiente código interno "20…" y abre el formulario de
+  /// producto nuevo con él, sin consultar Open Food Facts (no existe ahí).
+  Future<void> _generarCodigoInterno() async {
+    setState(() {
+      _paso = _Paso.consultando;
+      _error = null;
+    });
+    try {
+      final codigo = await ref
+          .read(altaRapidaApiProvider)
+          .siguienteCodigoInterno();
+      if (!mounted) return;
+      _codigoCtrl.text = codigo;
+      await _prepararFormulario(codigo, null);
+      if (!mounted) return;
+      _copiasEtiquetaCtrl.text = '1';
+      setState(() {
+        _codigoActual = codigo;
+        _codigoGenerado = true;
+        _consulta = ConsultaCodigoBarras();
+        _paso = _Paso.nuevo;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _paso = _Paso.esperando;
+        _error = e.message;
+      });
+    }
+  }
+
+  /// Imprime [copias] etiquetas; devuelve un aviso si falló (sin impresora,
+  /// desconectada…) — nunca afecta al producto, que ya quedó guardado.
+  Future<String?> _imprimirEtiquetas(
+    EtiquetaProducto etiqueta,
+    int copias,
+  ) async {
+    if (copias <= 0) return null;
+    try {
+      await ref
+          .read(impresionTicketsProvider)
+          .imprimirEtiquetas(etiqueta, copias: copias);
+      return null;
+    } on ImpresoraUsbException catch (e) {
+      return 'No se imprimió la etiqueta: ${e.message}';
+    } catch (e) {
+      return 'No se imprimió la etiqueta: $e';
+    }
+  }
+
+  Future<void> _imprimirEtiquetaExistente(ProductoExistente p) async {
+    final ctrl = TextEditingController(text: '1');
+    final copias = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Imprimir etiquetas'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            labelText: 'Cantidad de etiquetas (máx. 50)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(context, int.tryParse(ctrl.text) ?? 0),
+            child: const Text('Imprimir'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (copias == null || copias <= 0 || !mounted) return;
+    final aviso = await _imprimirEtiquetas(
+      EtiquetaProducto(
+        nombre: p.nombre,
+        codigoBarras: _codigoActual,
+        precio: _consulta?.precioVentaTienda,
+      ),
+      copias,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          aviso ?? '${copias.clamp(1, 50)} etiqueta(s) enviada(s).',
+        ),
+      ),
+    );
+  }
+
   Future<void> _consultar(int tiendaId, String codigo) async {
     final limpio = codigo.trim();
     if (limpio.isEmpty) return;
     setState(() {
       _paso = _Paso.consultando;
       _codigoActual = limpio;
+      _codigoGenerado = false;
       _error = null;
       _consulta = null;
     });
+    _copiasEtiquetaCtrl.clear();
     try {
       final consulta = await ref
           .read(altaRapidaApiProvider)
@@ -396,6 +506,17 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         productoId,
         existencia.valor,
       );
+      final copias = esEan13Imprimible(_codigoActual)
+          ? int.tryParse(_copiasEtiquetaCtrl.text.trim()) ?? 0
+          : 0;
+      final avisoEtiqueta = await _imprimirEtiquetas(
+        EtiquetaProducto(
+          nombre: nombre,
+          codigoBarras: _codigoActual,
+          precio: precio,
+        ),
+        copias,
+      );
       if (!mounted) return;
       ref.invalidate(catalogoProvider(tiendaId));
       _creadosEnSesion++;
@@ -403,6 +524,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         if (avisoFoto != null)
           'La foto no se subió: $avisoFoto Escanéalo de nuevo para agregarla.',
         ?avisoExistencia,
+        ?avisoEtiqueta,
       ];
       final base = precio == null
           ? '"$nombre" creado (sin precio: no aparecerá en el POS).'
@@ -702,6 +824,19 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
               style: TextStyle(color: colors.textMuted),
             ),
           ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: _generarCodigoInterno,
+            icon: const Icon(Icons.qr_code_2),
+            label: const Text('Producto sin código de barras'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Frutas, verduras, pan, artículos sueltos: se genera un código '
+            'interno (20…) que no choca con ningún código de fabricante.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.textMuted, fontSize: 12),
+          ),
         ];
       case _Paso.consultando:
         return [
@@ -795,6 +930,14 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         _botonesFoto(
           (origen) => _subirFotoExistente(tiendaId, p, origen),
           etiquetaCamara: 'Tomar foto',
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (esEan13Imprimible(_codigoActual)) ...[
+        OutlinedButton.icon(
+          onPressed: _guardando ? null : () => _imprimirEtiquetaExistente(p),
+          icon: const Icon(Icons.print_outlined),
+          label: const Text('Imprimir etiqueta'),
         ),
         const SizedBox(height: 8),
       ],
@@ -970,7 +1113,11 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              sugerencia == null
+              _codigoGenerado
+                  ? 'Producto sin código de barras. Código interno generado: '
+                        '$_codigoActual — imprime la etiqueta si lo vas a '
+                        'escanear en caja.'
+                  : sugerencia == null
                   ? 'Producto nuevo ($_codigoActual). No se encontraron datos '
                         'públicos: completa el formulario.'
                   : 'Producto nuevo ($_codigoActual). Datos precargados de '
@@ -1078,6 +1225,23 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           helperText: 'Por defecto, el mismo código de barras.',
         ),
       ),
+      if (esEan13Imprimible(_codigoActual)) ...[
+        const SizedBox(height: 12),
+        TextField(
+          controller: _copiasEtiquetaCtrl,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: InputDecoration(
+            labelText: 'Etiquetas a imprimir al guardar',
+            prefixIcon: const Icon(Icons.print_outlined),
+            helperMaxLines: 2,
+            helperText: _codigoGenerado
+                ? 'Con nombre, precio y código. 0 o vacío = no imprimir '
+                      '(p. ej. frutas que se buscan por nombre en caja).'
+                : 'Opcional — el producto ya trae su código de fábrica.',
+          ),
+        ),
+      ],
       const SizedBox(height: 16),
       Row(
         children: [

@@ -23,6 +23,16 @@ class AltaRapidaApi {
     );
   }
 
+  /// Siguiente código EAN-13 interno libre ("20…", rango GS1 reservado para
+  /// uso de la tienda) para un producto sin código de barras.
+  Future<String> siguienteCodigoInterno() {
+    return _client.get<String>(
+      '/api/v1/productos/alta-rapida/codigo-interno-siguiente',
+      parser: (data) =>
+          (data as Map<String, dynamic>)['codigoBarras'] as String,
+    );
+  }
+
   /// Crea el producto y (si viene precio) lo asigna a la tienda en una sola
   /// transacción. Devuelve el id del producto creado.
   Future<int> crear({

@@ -1,0 +1,164 @@
+import 'package:decimal/decimal.dart';
+
+/// Marca o unidad de medida — mismo shape (`id`, `nombre`, `estado`) en
+/// `GET /marcas` y `GET /unidades-medida` (market-backend).
+class OpcionCatalogo {
+  const OpcionCatalogo({
+    required this.id,
+    required this.nombre,
+    required this.activa,
+  });
+
+  factory OpcionCatalogo.fromJson(Map<String, dynamic> json) {
+    final abreviacion = json['abreviacion'] as String?;
+    final nombre = json['nombre'] as String;
+    return OpcionCatalogo(
+      id: json['id'] as int,
+      nombre: abreviacion == null || abreviacion.isEmpty
+          ? nombre
+          : '$nombre ($abreviacion)',
+      activa: json['estado'] == 'ACTIVA',
+    );
+  }
+
+  final int id;
+  final String nombre;
+  final bool activa;
+}
+
+/// Datos sugeridos por Open Food Facts para un código que no existe en el
+/// catálogo propio. Cualquier campo puede venir en `null`.
+class SugerenciaProducto {
+  const SugerenciaProducto({
+    this.nombre,
+    this.marca,
+    this.cantidad,
+    this.imagenUrl,
+    this.fuente,
+  });
+
+  factory SugerenciaProducto.fromJson(Map<String, dynamic> json) {
+    return SugerenciaProducto(
+      nombre: json['nombre'] as String?,
+      marca: json['marca'] as String?,
+      cantidad: json['cantidad'] as String?,
+      imagenUrl: json['imagenUrl'] as String?,
+      fuente: json['fuente'] as String?,
+    );
+  }
+
+  final String? nombre;
+  final String? marca;
+  final String? cantidad;
+  final String? imagenUrl;
+  final String? fuente;
+
+  /// "Coca-Cola Original" + "600 ml" → "Coca-Cola Original 600 ml", salvo
+  /// que el nombre ya incluya la presentación.
+  String? get nombreConPresentacion {
+    final base = nombre;
+    if (base == null) return null;
+    final c = cantidad;
+    if (c == null || base.toLowerCase().contains(c.toLowerCase())) return base;
+    final completo = '$base $c';
+    return completo.length > 150 ? base : completo;
+  }
+}
+
+class ProductoExistente {
+  const ProductoExistente({
+    required this.id,
+    required this.codigoInterno,
+    required this.nombre,
+    this.imagenUrl,
+    required this.activo,
+  });
+
+  factory ProductoExistente.fromJson(Map<String, dynamic> json) {
+    return ProductoExistente(
+      id: json['id'] as int,
+      codigoInterno: json['codigoInterno'] as String,
+      nombre: json['nombre'] as String,
+      imagenUrl: json['imagenUrl'] as String?,
+      activo: json['activo'] as bool? ?? true,
+    );
+  }
+
+  final int id;
+  final String codigoInterno;
+  final String nombre;
+  final String? imagenUrl;
+  final bool activo;
+}
+
+/// Respuesta de `GET /productos/alta-rapida/consulta`.
+class ConsultaCodigoBarras {
+  const ConsultaCodigoBarras({
+    this.existente,
+    this.precioVentaTienda,
+    this.sugerencia,
+  });
+
+  factory ConsultaCodigoBarras.fromJson(Map<String, dynamic> json) {
+    final existente = json['existente'] as Map<String, dynamic>?;
+    final config = json['configuracionTienda'] as Map<String, dynamic>?;
+    final sugerencia = json['sugerencia'] as Map<String, dynamic>?;
+    return ConsultaCodigoBarras(
+      existente: existente == null
+          ? null
+          : ProductoExistente.fromJson(existente),
+      precioVentaTienda: config == null
+          ? null
+          : Decimal.parse(config['precioVenta'] as String),
+      sugerencia: sugerencia == null
+          ? null
+          : SugerenciaProducto.fromJson(sugerencia),
+    );
+  }
+
+  final ProductoExistente? existente;
+
+  /// `null` si el producto existente no está asignado a la tienda activa.
+  final Decimal? precioVentaTienda;
+  final SugerenciaProducto? sugerencia;
+}
+
+String _normalizar(String texto) {
+  const conAcento = 'áéíóúüñÁÉÍÓÚÜÑ';
+  const sinAcento = 'aeiouunAEIOUUN';
+  final buffer = StringBuffer();
+  for (final rune in texto.trim().runes) {
+    final c = String.fromCharCode(rune);
+    final i = conAcento.indexOf(c);
+    buffer.write(i >= 0 ? sinAcento[i] : c);
+  }
+  return buffer.toString().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+}
+
+/// Busca la marca sugerida por Open Food Facts entre las marcas propias,
+/// ignorando mayúsculas, acentos, espacios y guiones ("Coca Cola" ==
+/// "Coca-Cola"). Si no hay coincidencia exacta, acepta la marca propia más
+/// larga que sea prefijo de la sugerida — Open Food Facts suele traer la
+/// razón social ("COCA-COLA SERVICES SA/NV" → "Coca-Cola"). `null` si nada
+/// coincide.
+OpcionCatalogo? buscarOpcionPorNombre(
+  List<OpcionCatalogo> opciones,
+  String? nombre,
+) {
+  if (nombre == null || nombre.trim().isEmpty) return null;
+  final buscado = _normalizar(nombre);
+  if (buscado.isEmpty) return null;
+  OpcionCatalogo? mejorPrefijo;
+  var largoMejor = 0;
+  for (final opcion in opciones) {
+    final propio = _normalizar(opcion.nombre);
+    if (propio == buscado) return opcion;
+    if (propio.length >= 4 &&
+        buscado.startsWith(propio) &&
+        propio.length > largoMejor) {
+      mejorPrefijo = opcion;
+      largoMejor = propio.length;
+    }
+  }
+  return mejorPrefijo;
+}

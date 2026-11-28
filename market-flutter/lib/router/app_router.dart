@@ -12,6 +12,7 @@ import '../features/cuentas_por_pagar/presentation/cuentas_por_pagar_screen.dart
 import '../features/dashboard/presentation/dashboard_router_screen.dart';
 import '../features/inventario/presentation/inventario_grupo_screen.dart';
 import '../features/inventario/presentation/inventario_ingresos_screen.dart';
+import '../features/productos/presentation/alta_rapida_screen.dart';
 import '../features/sync/presentation/pendientes_error_screen.dart';
 import '../features/ventas/presentation/pos_screen.dart';
 
@@ -82,6 +83,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         return '/pos';
       }
 
+      if (state.matchedLocation == '/alta-rapida' &&
+          !sesion.can('PRODUCTOS_CREAR')) {
+        return '/pos';
+      }
+
       return null;
     },
     routes: [
@@ -119,6 +125,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/inventario-ingresos',
         builder: (context, state) => const InventarioIngresosScreen(),
+      ),
+      GoRoute(
+        path: '/alta-rapida',
+        builder: (context, state) => const AltaRapidaScreen(),
       ),
       GoRoute(
         path: '/pendientes-error',

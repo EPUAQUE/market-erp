@@ -1,0 +1,838 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../core/config/environment.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/util/decimal_input.dart';
+import '../../auth/application/auth_notifier.dart';
+import '../../ventas/presentation/barcode_scanner_screen.dart';
+import '../application/alta_rapida_provider.dart';
+import '../application/catalogo_provider.dart';
+import '../application/categorias_provider.dart';
+import '../data/alta_rapida.dart';
+import '../data/categoria.dart';
+
+enum _Paso { esperando, consultando, existente, nuevo }
+
+/// Alta rápida de productos por escaneo. Flujo: escanear (cámara o pistola
+/// USB/Bluetooth, que escribe en el campo como un teclado) → si el código ya
+/// existe se muestra y se pasa al siguiente; si no, se precarga nombre/marca/
+/// imagen desde Open Food Facts (vía backend) y solo falta completar lo que
+/// no venga. Categoría, marca y unidad se mantienen del producto anterior
+/// ("pegajosas") para cargar rápido una caja de productos parecidos.
+///
+/// Gateada por `PRODUCTOS_CREAR` (hoy solo ADMIN — ver `app_router.dart`).
+class AltaRapidaScreen extends ConsumerStatefulWidget {
+  const AltaRapidaScreen({super.key});
+
+  @override
+  ConsumerState<AltaRapidaScreen> createState() => _AltaRapidaScreenState();
+}
+
+class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
+  final _codigoCtrl = TextEditingController();
+  final _codigoFocus = FocusNode();
+  final _nombreCtrl = TextEditingController();
+  final _codigoInternoCtrl = TextEditingController();
+  final _precioCtrl = TextEditingController();
+  final _precioAsignarCtrl = TextEditingController();
+
+  _Paso _paso = _Paso.esperando;
+  String _codigoActual = '';
+  ConsultaCodigoBarras? _consulta;
+  String? _error;
+  bool _guardando = false;
+  bool _ultimoFueCamara = false;
+  int _creadosEnSesion = 0;
+
+  // "Pegajosos": sobreviven entre productos.
+  int? _categoriaId;
+  int? _marcaId;
+  int? _unidadId;
+
+  /// URL sugerida por Open Food Facts — se descarta si el usuario elige una
+  /// foto propia ([_fotoBytes]), que tiene prioridad.
+  String? _imagenUrl;
+  Uint8List? _fotoBytes;
+  String? _fotoNombre;
+  String? _marcaSugeridaSinCoincidencia;
+
+  /// El backend rechaza imágenes de más de 2 MB (`app.storage.productos-imagenes-max-bytes`).
+  static const _maxBytesFoto = 2 * 1024 * 1024;
+
+  @override
+  void dispose() {
+    _codigoCtrl.dispose();
+    _codigoFocus.dispose();
+    _nombreCtrl.dispose();
+    _codigoInternoCtrl.dispose();
+    _precioCtrl.dispose();
+    _precioAsignarCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _abrirCamara(int tiendaId) async {
+    final codigo = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+    );
+    if (codigo == null || codigo.trim().isEmpty || !mounted) return;
+    _ultimoFueCamara = true;
+    _codigoCtrl.text = codigo.trim();
+    await _consultar(tiendaId, codigo);
+  }
+
+  Future<void> _consultar(int tiendaId, String codigo) async {
+    final limpio = codigo.trim();
+    if (limpio.isEmpty) return;
+    setState(() {
+      _paso = _Paso.consultando;
+      _codigoActual = limpio;
+      _error = null;
+      _consulta = null;
+    });
+    try {
+      final consulta = await ref
+          .read(altaRapidaApiProvider)
+          .consultar(codigoBarras: limpio, tiendaId: tiendaId);
+      if (!mounted) return;
+      if (consulta.existente != null) {
+        _precioAsignarCtrl.clear();
+        setState(() {
+          _consulta = consulta;
+          _paso = _Paso.existente;
+        });
+        return;
+      }
+      await _prepararFormulario(limpio, consulta.sugerencia);
+      if (!mounted) return;
+      setState(() {
+        _consulta = consulta;
+        _paso = _Paso.nuevo;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _paso = _Paso.esperando;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _prepararFormulario(
+    String codigo,
+    SugerenciaProducto? sugerencia,
+  ) async {
+    _nombreCtrl.text = sugerencia?.nombreConPresentacion ?? '';
+    _codigoInternoCtrl.text = codigo.length <= 40 ? codigo : '';
+    _precioCtrl.clear();
+    _imagenUrl = sugerencia?.imagenUrl;
+    _fotoBytes = null;
+    _fotoNombre = null;
+    _marcaSugeridaSinCoincidencia = null;
+
+    final marcaSugerida = sugerencia?.marca;
+    if (marcaSugerida == null) return;
+    List<OpcionCatalogo> marcas;
+    try {
+      marcas = await ref.read(marcasActivasProvider.future);
+    } catch (_) {
+      return;
+    }
+    final coincidencia = buscarOpcionPorNombre(marcas, marcaSugerida);
+    if (coincidencia != null) {
+      _marcaId = coincidencia.id;
+    } else {
+      _marcaSugeridaSinCoincidencia = marcaSugerida;
+    }
+  }
+
+  /// Cámara o galería (fotos descargadas del catálogo del proveedor, de
+  /// WhatsApp, etc.). Se reduce a 1200 px / calidad 80 para quedar muy por
+  /// debajo del límite de 2 MB del backend. `null` si se canceló o falló.
+  Future<({Uint8List bytes, String nombre})?> _elegirFoto(
+    ImageSource origen,
+  ) async {
+    XFile? archivo;
+    try {
+      archivo = await ImagePicker().pickImage(
+        source: origen,
+        maxWidth: 1200,
+        maxHeight: 1200,
+        imageQuality: 80,
+      );
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = origen == ImageSource.camera
+              ? 'No se pudo abrir la cámara (${e.code}). Revisa el permiso de cámara.'
+              : 'No se pudo abrir la galería (${e.code}).',
+        );
+      }
+      return null;
+    }
+    if (archivo == null) return null;
+    final bytes = await archivo.readAsBytes();
+    if (bytes.length > _maxBytesFoto) {
+      if (mounted) {
+        setState(() => _error = 'La imagen supera 2 MB — elige otra.');
+      }
+      return null;
+    }
+    return (bytes: bytes, nombre: archivo.name);
+  }
+
+  Future<void> _elegirFotoNuevo(ImageSource origen) async {
+    final foto = await _elegirFoto(origen);
+    if (foto == null || !mounted) return;
+    setState(() {
+      _fotoBytes = foto.bytes;
+      _fotoNombre = foto.nombre;
+      _imagenUrl = null;
+      _error = null;
+    });
+  }
+
+  /// Producto ya existente sin imagen: se sube en el momento.
+  Future<void> _subirFotoExistente(
+    int tiendaId,
+    ProductoExistente p,
+    ImageSource origen,
+  ) async {
+    final foto = await _elegirFoto(origen);
+    if (foto == null || !mounted) return;
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(altaRapidaApiProvider)
+          .subirImagen(
+            productoId: p.id,
+            bytes: foto.bytes,
+            nombreArchivo: foto.nombre,
+          );
+      if (!mounted) return;
+      ref.invalidate(catalogoProvider(tiendaId));
+      setState(() => _guardando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Foto de "${p.nombre}" guardada.')),
+      );
+      await _consultar(tiendaId, _codigoActual);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  void _siguiente(int tiendaId) {
+    setState(() {
+      _paso = _Paso.esperando;
+      _consulta = null;
+      _error = null;
+      _codigoCtrl.clear();
+    });
+    if (_ultimoFueCamara) {
+      _abrirCamara(tiendaId);
+    } else {
+      _codigoFocus.requestFocus();
+    }
+  }
+
+  Future<void> _guardar(int tiendaId) async {
+    final nombre = _nombreCtrl.text.trim();
+    final codigoInterno = _codigoInternoCtrl.text.trim();
+    final textoPrecio = _precioCtrl.text.trim();
+    final precio = textoPrecio.isEmpty ? null : parseDecimalInput(textoPrecio);
+
+    String? error;
+    if (nombre.isEmpty) {
+      error = 'Escribe el nombre del producto.';
+    } else if (codigoInterno.isEmpty) {
+      error = 'El código interno es obligatorio.';
+    } else if (_categoriaId == null || _marcaId == null || _unidadId == null) {
+      error = 'Elige categoría, marca y unidad de medida.';
+    } else if (textoPrecio.isNotEmpty &&
+        (precio == null || precio < Decimal.zero)) {
+      error = 'El precio no es válido.';
+    }
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    try {
+      final api = ref.read(altaRapidaApiProvider);
+      final productoId = await api.crear(
+        codigoInterno: codigoInterno,
+        codigoBarras: _codigoActual,
+        nombre: nombre,
+        categoriaId: _categoriaId!,
+        marcaId: _marcaId!,
+        unidadMedidaId: _unidadId!,
+        tiendaId: tiendaId,
+        precioVenta: precio,
+        imagenUrl: _fotoBytes == null ? _imagenUrl : null,
+      );
+      // La foto va en una segunda llamada (multipart). Si falla, el producto
+      // ya quedó creado — se avisa y se puede agregar la foto después
+      // escaneando el mismo código otra vez.
+      String? avisoFoto;
+      final fotoBytes = _fotoBytes;
+      if (fotoBytes != null) {
+        try {
+          await api.subirImagen(
+            productoId: productoId,
+            bytes: fotoBytes,
+            nombreArchivo: _fotoNombre ?? 'foto.jpg',
+          );
+        } on ApiException catch (e) {
+          avisoFoto = e.message;
+        }
+      }
+      if (!mounted) return;
+      ref.invalidate(catalogoProvider(tiendaId));
+      _creadosEnSesion++;
+      final base = precio == null
+          ? '"$nombre" creado (sin precio: no aparecerá en el POS).'
+          : '"$nombre" creado con precio Q $precio.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            avisoFoto == null
+                ? base
+                : '$base La foto no se subió: $avisoFoto '
+                      'Escanéalo de nuevo para agregarla.',
+          ),
+          duration: Duration(seconds: avisoFoto == null ? 2 : 6),
+        ),
+      );
+      setState(() => _guardando = false);
+      _siguiente(tiendaId);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _asignarExistente(int tiendaId, ProductoExistente p) async {
+    final precio = parseDecimalInput(_precioAsignarCtrl.text);
+    if (precio == null || precio < Decimal.zero) {
+      setState(() => _error = 'Escribe un precio válido.');
+      return;
+    }
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(altaRapidaApiProvider)
+          .asignarATienda(
+            productoId: p.id,
+            tiendaId: tiendaId,
+            precioVenta: precio,
+          );
+      if (!mounted) return;
+      ref.invalidate(catalogoProvider(tiendaId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('"${p.nombre}" asignado con precio Q $precio.')),
+      );
+      setState(() => _guardando = false);
+      _siguiente(tiendaId);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        _error = e.message;
+      });
+    }
+  }
+
+  Future<void> _crearMarca(String sugerida) async {
+    final ctrl = TextEditingController(text: sugerida);
+    final nombre = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nueva marca'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLength: 100,
+          decoration: const InputDecoration(labelText: 'Nombre de la marca'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+            child: const Text('Crear'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (nombre == null || nombre.isEmpty || !mounted) return;
+    try {
+      final marca = await ref.read(altaRapidaApiProvider).crearMarca(nombre);
+      if (!mounted) return;
+      ref.invalidate(marcasActivasProvider);
+      setState(() {
+        _marcaId = marca.id;
+        _marcaSugeridaSinCoincidencia = null;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final tiendaId = ref.watch(tiendaActivaProvider);
+    if (tiendaId == null) return const SizedBox.shrink();
+
+    return Scaffold(
+      backgroundColor: colors.bg,
+      appBar: AppBar(
+        backgroundColor: colors.brand,
+        foregroundColor: Colors.white,
+        title: const Text('Alta rápida de productos'),
+        actions: [
+          if (_creadosEnSesion > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(child: Text('$_creadosEnSesion creados')),
+            ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              TextField(
+                controller: _codigoCtrl,
+                focusNode: _codigoFocus,
+                autofocus: true,
+                enabled: _paso != _Paso.consultando && !_guardando,
+                decoration: InputDecoration(
+                  hintText: 'Escanea o escribe el código de barras',
+                  prefixIcon: const Icon(Icons.qr_code),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.qr_code_scanner),
+                    tooltip: 'Escanear con cámara',
+                    onPressed: () => _abrirCamara(tiendaId),
+                  ),
+                ),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (valor) {
+                  _ultimoFueCamara = false;
+                  _consultar(tiendaId, valor);
+                },
+              ),
+              const SizedBox(height: 16),
+              if (_error != null) ...[
+                Text(_error!, style: TextStyle(color: colors.danger)),
+                const SizedBox(height: 12),
+              ],
+              ..._cuerpo(context, colors, tiendaId),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _cuerpo(BuildContext context, AppColors colors, int tiendaId) {
+    switch (_paso) {
+      case _Paso.esperando:
+        return [
+          Padding(
+            padding: const EdgeInsets.only(top: 32),
+            child: Text(
+              'Escanea un producto para empezar.\n'
+              'Si el código no existe, se buscan sus datos en Open Food '
+              'Facts y solo completas lo que falte.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.textMuted),
+            ),
+          ),
+        ];
+      case _Paso.consultando:
+        return [
+          const Padding(
+            padding: EdgeInsets.only(top: 32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ];
+      case _Paso.existente:
+        return _vistaExistente(colors, tiendaId);
+      case _Paso.nuevo:
+        return _formularioNuevo(colors, tiendaId);
+    }
+  }
+
+  List<Widget> _vistaExistente(AppColors colors, int tiendaId) {
+    final consulta = _consulta!;
+    final p = consulta.existente!;
+    final precio = consulta.precioVentaTienda;
+    final puedeAsignar =
+        ref.watch(authNotifierProvider).value?.can('PRODUCTOS_EDITAR') ?? false;
+    return [
+      Card(
+        child: ListTile(
+          leading: _miniatura(p.imagenUrl),
+          title: Text(p.nombre),
+          subtitle: Text(
+            'Ya existe · código ${p.codigoInterno}'
+            '${p.activo ? '' : ' · INACTIVO'}',
+          ),
+          trailing: precio == null
+              ? null
+              : Text(
+                  'Q $precio',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colors.primary,
+                  ),
+                ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (precio == null) ...[
+        Text(
+          'Este producto no está asignado a esta tienda — no aparece en el POS.',
+          style: TextStyle(color: colors.pending),
+        ),
+        if (puedeAsignar) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _precioAsignarCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Precio de venta en esta tienda',
+              prefixText: 'Q ',
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _guardando ? null : () => _asignarExistente(tiendaId, p),
+            child: const Text('Asignar a esta tienda'),
+          ),
+        ],
+        const SizedBox(height: 8),
+      ],
+      if (p.imagenUrl == null && puedeAsignar) ...[
+        Text(
+          'Este producto no tiene foto.',
+          style: TextStyle(color: colors.textMuted),
+        ),
+        const SizedBox(height: 4),
+        _botonesFoto(
+          (origen) => _subirFotoExistente(tiendaId, p, origen),
+          etiquetaCamara: 'Tomar foto',
+        ),
+        const SizedBox(height: 8),
+      ],
+      OutlinedButton.icon(
+        onPressed: _guardando ? null : () => _siguiente(tiendaId),
+        icon: const Icon(Icons.skip_next),
+        label: const Text('Escanear siguiente'),
+      ),
+    ];
+  }
+
+  Widget _botonesFoto(
+    ValueChanged<ImageSource> alElegir, {
+    required String etiquetaCamara,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        OutlinedButton.icon(
+          onPressed: _guardando ? null : () => alElegir(ImageSource.camera),
+          icon: const Icon(Icons.photo_camera_outlined),
+          label: Text(etiquetaCamara),
+        ),
+        OutlinedButton.icon(
+          onPressed: _guardando ? null : () => alElegir(ImageSource.gallery),
+          icon: const Icon(Icons.photo_library_outlined),
+          label: const Text('Elegir de galería'),
+        ),
+      ],
+    );
+  }
+
+  /// Foto del producto nuevo: la propia (cámara/galería) tiene prioridad
+  /// sobre la sugerida por Open Food Facts; sin ninguna, se ofrecen ambos
+  /// orígenes.
+  Widget _bloqueFoto(AppColors colors, bool puedeSubirFoto) {
+    final fotoBytes = _fotoBytes;
+    final Widget? vista = fotoBytes != null
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.memory(
+              fotoBytes,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+            ),
+          )
+        : _imagenUrl != null
+        ? _miniatura(_imagenUrl, tamano: 72)
+        : null;
+
+    if (vista == null) {
+      if (!puedeSubirFoto) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Sin foto. Puedes tomarla o elegir una imagen ya guardada '
+            '(catálogo del proveedor, WhatsApp…).',
+            style: TextStyle(color: colors.textMuted),
+          ),
+          const SizedBox(height: 4),
+          _botonesFoto(_elegirFotoNuevo, etiquetaCamara: 'Tomar foto'),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        vista,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Wrap(
+            spacing: 4,
+            children: [
+              if (puedeSubirFoto)
+                TextButton.icon(
+                  onPressed: _guardando
+                      ? null
+                      : () => _elegirFotoNuevo(ImageSource.gallery),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Cambiar'),
+                ),
+              TextButton.icon(
+                onPressed: _guardando
+                    ? null
+                    : () => setState(() {
+                        _imagenUrl = null;
+                        _fotoBytes = null;
+                        _fotoNombre = null;
+                      }),
+                icon: const Icon(Icons.close),
+                label: const Text('Quitar'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _formularioNuevo(AppColors colors, int tiendaId) {
+    final sugerencia = _consulta?.sugerencia;
+    final categorias = ref.watch(categoriasProvider);
+    final marcas = ref.watch(marcasActivasProvider);
+    final unidades = ref.watch(unidadesActivasProvider);
+    final sesion = ref.watch(authNotifierProvider).value;
+    final puedeCrearMarca = sesion?.can('MARCAS_CREAR') ?? false;
+    // La foto se sube con `POST /productos/{id}/imagen`, que exige PRODUCTOS_EDITAR.
+    final puedeSubirFoto = sesion?.can('PRODUCTOS_EDITAR') ?? false;
+
+    return [
+      Row(
+        children: [
+          Icon(
+            sugerencia == null ? Icons.edit_note : Icons.auto_awesome,
+            color: sugerencia == null ? colors.textMuted : colors.success,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              sugerencia == null
+                  ? 'Producto nuevo ($_codigoActual). No se encontraron datos '
+                        'públicos: completa el formulario.'
+                  : 'Producto nuevo ($_codigoActual). Datos precargados de '
+                        '${sugerencia.fuente ?? 'catálogo externo'} — revísalos.',
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      _bloqueFoto(colors, puedeSubirFoto),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _nombreCtrl,
+        maxLength: 150,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(labelText: 'Nombre *'),
+      ),
+      const SizedBox(height: 8),
+      _selector<Categoria>(
+        etiqueta: 'Categoría *',
+        datos: categorias,
+        valor: _categoriaId,
+        id: (c) => c.id,
+        nombre: (c) => c.nombre,
+        alCambiar: (v) => setState(() => _categoriaId = v),
+      ),
+      const SizedBox(height: 12),
+      _selector<OpcionCatalogo>(
+        etiqueta: 'Marca *',
+        datos: marcas,
+        valor: _marcaId,
+        id: (m) => m.id,
+        nombre: (m) => m.nombre,
+        alCambiar: (v) => setState(() => _marcaId = v),
+      ),
+      if (_marcaSugeridaSinCoincidencia != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Marca sugerida: "$_marcaSugeridaSinCoincidencia" (no existe).',
+                style: TextStyle(color: colors.textMuted),
+              ),
+              if (puedeCrearMarca)
+                TextButton(
+                  onPressed: () => _crearMarca(_marcaSugeridaSinCoincidencia!),
+                  child: const Text('Crear marca'),
+                ),
+            ],
+          ),
+        ),
+      const SizedBox(height: 12),
+      _selector<OpcionCatalogo>(
+        etiqueta: 'Unidad de medida *',
+        datos: unidades,
+        valor: _unidadId,
+        id: (u) => u.id,
+        nombre: (u) => u.nombre,
+        alCambiar: (v) => setState(() => _unidadId = v),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _precioCtrl,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(
+          labelText: 'Precio de venta en esta tienda',
+          prefixText: 'Q ',
+          helperText:
+              'Sin precio, el producto se crea pero no aparece en el POS.',
+        ),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _codigoInternoCtrl,
+        maxLength: 40,
+        decoration: const InputDecoration(
+          labelText: 'Código interno *',
+          helperText: 'Por defecto, el mismo código de barras.',
+        ),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _guardando ? null : () => _siguiente(tiendaId),
+              child: const Text('Omitir'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: colors.primary,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: _guardando ? null : () => _guardar(tiendaId),
+              child: _guardando
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Guardar y escanear siguiente'),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _selector<T>({
+    required String etiqueta,
+    required AsyncValue<List<T>> datos,
+    required int? valor,
+    required int Function(T) id,
+    required String Function(T) nombre,
+    required ValueChanged<int?> alCambiar,
+  }) {
+    return datos.when(
+      loading: () => const LinearProgressIndicator(),
+      error: (_, _) => Text('No se pudo cargar: $etiqueta'),
+      data: (items) {
+        // Un id pegajoso que ya no está en la lista (desactivado) no debe
+        // romper el dropdown — se trata como "sin elegir".
+        final valido = items.any((i) => id(i) == valor) ? valor : null;
+        return DropdownButtonFormField<int>(
+          key: ValueKey('$etiqueta-$valido'),
+          initialValue: valido,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: etiqueta),
+          items: [
+            for (final item in items)
+              DropdownMenuItem(value: id(item), child: Text(nombre(item))),
+          ],
+          onChanged: alCambiar,
+        );
+      },
+    );
+  }
+
+  Widget _miniatura(String? url, {double tamano = 48}) {
+    final resuelta = Environment.resolverImagenUrl(url);
+    final placeholder = Icon(Icons.inventory_2_outlined, size: tamano * 0.6);
+    if (resuelta == null) {
+      return SizedBox(width: tamano, height: tamano, child: placeholder);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.network(
+        resuelta,
+        width: tamano,
+        height: tamano,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
+    );
+  }
+}

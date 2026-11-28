@@ -47,6 +47,16 @@ public class ProductoRepositoryAdapter implements ProductoRepository {
     }
 
     @Override
+    public boolean existsByCodigoBarras(String codigoBarras) {
+        return jpaRepository.existsByCodigoBarras(codigoBarras);
+    }
+
+    @Override
+    public Optional<Producto> findByCodigoBarras(String codigoBarras) {
+        return jpaRepository.findByCodigoBarras(codigoBarras).map(mapper::toDomain);
+    }
+
+    @Override
     public List<Producto> findAll() {
         return jpaRepository.findAll().stream().map(mapper::toDomain).toList();
     }

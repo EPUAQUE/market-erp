@@ -48,6 +48,7 @@ class PosScreen extends ConsumerWidget {
         sesion?.can('INVENTARIO_VER_GRUPO') ?? false;
     final puedeVerIngresosGrupo =
         sesion?.can('INVENTARIO_INGRESOS_VER_GRUPO') ?? false;
+    final puedeCrearProductos = sesion?.can('PRODUCTOS_CREAR') ?? false;
     final modoRapido = ref.watch(modoVentaRapidaProvider);
     final modoOscuro = ref.watch(themeModeProvider) == ThemeMode.dark;
     final colors = AppColors.of(context);
@@ -94,6 +95,12 @@ class PosScreen extends ConsumerWidget {
           icono: Icons.local_shipping_outlined,
           etiqueta: 'Últimos ingresos',
           onTap: () => context.push('/inventario-ingresos'),
+        ),
+      if (puedeCrearProductos)
+        _AccionPos(
+          icono: Icons.add_box_outlined,
+          etiqueta: 'Alta rápida de productos',
+          onTap: () => context.push('/alta-rapida'),
         ),
       _AccionPos(
         icono: Icons.logout,

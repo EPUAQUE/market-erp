@@ -1,0 +1,4 @@
+# Falsos positivos confirmados de gitleaks (regla generic-api-key): nombres de
+# claves de SharedPreferences ("inven365-..."), no secretos. Formato:
+# commit:archivo:regla:línea — ignora SOLO esa coincidencia exacta.
+59d1157475dbf4868d42cb3cab470b3769f768f0:market-flutter/lib/features/auth/data/biometria_prefs.dart:generic-api-key:16

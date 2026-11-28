@@ -13,16 +13,16 @@ const _passwordKey = 'inven365-huella-password';
 /// Última tienda elegida en este dispositivo — para no pedir el selector de
 /// tienda en cada ingreso a quien tiene varias asignadas. No es sensible
 /// (solo un id); vive en SharedPreferences, no en el almacén seguro.
-const _ultimaTiendaKey = 'inven365-ultima-tienda';
+const _ultimaTiendaPref = 'inven365-ultima-tienda';
 
 Future<int?> leerUltimaTienda() async {
   final prefs = await SharedPreferences.getInstance();
-  return prefs.getInt(_ultimaTiendaKey);
+  return prefs.getInt(_ultimaTiendaPref);
 }
 
 Future<void> guardarUltimaTienda(int tiendaId) async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setInt(_ultimaTiendaKey, tiendaId);
+  await prefs.setInt(_ultimaTiendaPref, tiendaId);
 }
 
 Future<bool> leerHuellaHabilitada() async {

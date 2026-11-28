@@ -26,6 +26,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   String? _errorMessage;
+  String? _errorDetalle;
   bool _recordarme = false;
   bool _biometriaDisponible = false;
   bool _usarHuella = false;
@@ -71,18 +72,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final username = _usernameController.text.trim();
     final password = _passwordController.text;
     if (username.isEmpty || password.isEmpty) {
-      setState(() => _errorMessage = 'Ingrese usuario y contraseña.');
+      setState(() {
+        _errorMessage = 'Ingrese usuario y contraseña.';
+        _errorDetalle = null;
+      });
       return;
     }
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+      _errorDetalle = null;
+    });
     await ref.read(authNotifierProvider.notifier).login(username, password);
     final state = ref.read(authNotifierProvider);
     if (state.hasError) {
-      final error = state.error;
-      final mensaje = error is ApiException && error.isNetworkError
-          ? 'No se pudo conectar con el servidor. Verifica tu conexión.'
-          : 'Usuario o contraseña incorrectos.';
-      setState(() => _errorMessage = mensaje);
+      _mostrarErrorLogin(state.error);
       return;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -110,14 +113,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  /// Mensaje para el usuario + detalle técnico (tipo de error, excepción de
+  /// socket/TLS, HTTP status) para diagnosticar en campo sin cables. 401 sigue
+  /// siendo genérico a propósito: distinguir "usuario no existe" de
+  /// "contraseña incorrecta" filtraría qué usuarios son válidos.
+  void _mostrarErrorLogin(Object? error) {
+    String mensaje;
+    String? detalle;
+    if (error is ApiException) {
+      detalle = error.detalle;
+      if (error.isNetworkError) {
+        mensaje = 'No se pudo conectar con el servidor. Verifica tu conexión.';
+      } else if (error.status == 401 || error.status == 400) {
+        mensaje = 'Usuario o contraseña incorrectos.';
+        detalle = null;
+      } else if (error.status == 429) {
+        mensaje = error.message;
+        detalle = null;
+      } else {
+        mensaje = 'No se pudo iniciar sesión.';
+      }
+    } else {
+      mensaje = 'No se pudo iniciar sesión.';
+      detalle = error == null ? null : '${error.runtimeType}: $error';
+    }
+    setState(() {
+      _errorMessage = mensaje;
+      _errorDetalle = detalle;
+    });
+  }
+
   Future<void> _onHuellaTap() async {
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+      _errorDetalle = null;
+    });
     final autenticado = await BiometricService.instance.autenticar();
     if (!autenticado || !mounted) return;
     final ok = await ref
         .read(authNotifierProvider.notifier)
         .reanudarConHuella();
     if (!mounted) return;
+    final error = ref.read(authNotifierProvider).error;
+    if (!ok && error is ApiException && error.isNetworkError) {
+      // Sin red: la credencial guardada se conserva (ver reanudarConHuella),
+      // el botón de huella sigue disponible para reintentar.
+      _mostrarErrorLogin(error);
+      return;
+    }
     if (!ok) {
       setState(() {
         _mostrarBotonHuella = false;
@@ -327,12 +370,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               color: colors.danger.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(
-                              _errorMessage!,
-                              style: TextStyle(
-                                color: colors.danger,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _errorMessage!,
+                                  style: TextStyle(
+                                    color: colors.danger,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (_errorDetalle != null) ...[
+                                  const SizedBox(height: 6),
+                                  // Seleccionable para poder copiarlo y
+                                  // mandarlo a soporte.
+                                  SelectableText(
+                                    'Detalle: $_errorDetalle',
+                                    style: TextStyle(
+                                      color: colors.textMuted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],

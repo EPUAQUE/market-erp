@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/local_store_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/token_service.dart';
 import '../data/auth_api.dart';
 import '../data/biometria_prefs.dart';
@@ -81,6 +82,11 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       return sesion;
     });
     if (state.hasError) {
+      // Sin red la contraseña guardada no se puede validar — no borrarla:
+      // sigue sirviendo en cuanto vuelva la conexión. `state.error` queda
+      // para que LoginScreen muestre el mensaje/detalle correcto.
+      final error = state.error;
+      if (error is ApiException && error.isNetworkError) return false;
       // Contraseña guardada ya no sirve (la cambiaron, cuenta bloqueada,
       // etc.) — no insistir con ella en el próximo intento.
       await borrarCredencialHuella();

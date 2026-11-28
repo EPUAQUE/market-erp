@@ -9,6 +9,7 @@ class ApiException implements Exception {
     this.code,
     this.correlationId,
     this.isNetworkError = false,
+    this.detalle,
   });
 
   final String message;
@@ -16,6 +17,30 @@ class ApiException implements Exception {
   final String? code;
   final String? correlationId;
   final bool isNetworkError;
+
+  /// Descripción técnica de la causa (tipo de error de Dio + excepción
+  /// subyacente, p. ej. `connectionTimeout` o un `SocketException`) — para
+  /// diagnosticar en campo, nunca para decidir lógica. No incluye cuerpo de
+  /// request ni credenciales.
+  final String? detalle;
+
+  static const _maxDetalle = 300;
+
+  static String _describir(DioException error) {
+    final partes = <String>[error.type.name];
+    final status = error.response?.statusCode;
+    if (status != null) partes.add('HTTP $status');
+    final causa = error.error;
+    if (causa != null) {
+      partes.add('${causa.runtimeType}: $causa');
+    } else if (error.message != null && error.message!.isNotEmpty) {
+      partes.add(error.message!);
+    }
+    final texto = partes.join(' · ').replaceAll(RegExp(r'\s+'), ' ');
+    return texto.length <= _maxDetalle
+        ? texto
+        : '${texto.substring(0, _maxDetalle)}…';
+  }
 
   bool get isUnauthorized => status == 401;
 
@@ -26,6 +51,7 @@ class ApiException implements Exception {
       return ApiException(
         message: 'No se pudo conectar con el servidor.',
         isNetworkError: true,
+        detalle: _describir(error),
       );
     }
     final data = error.response?.data;
@@ -35,11 +61,13 @@ class ApiException implements Exception {
         status: error.response?.statusCode,
         code: data['error'] as String?,
         correlationId: data['correlationId'] as String?,
+        detalle: _describir(error),
       );
     }
     return ApiException(
       message: 'Ocurrió un error inesperado.',
       status: error.response?.statusCode,
+      detalle: _describir(error),
     );
   }
 }

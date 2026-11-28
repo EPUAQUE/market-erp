@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_pos/core/network/api_exception.dart';
@@ -76,6 +77,39 @@ void main() {
       final excepcion = ApiException.fromDioException(_dioError());
       expect(excepcion.message, 'Ocurrió un error inesperado.');
       expect(excepcion.status, isNull);
+    });
+  });
+
+  group('ApiException.detalle', () {
+    test('incluye el tipo de error y la excepción subyacente', () {
+      final excepcion = ApiException.fromDioException(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/v1/auth/login'),
+          type: DioExceptionType.connectionError,
+          error: const SocketException('Connection refused'),
+        ),
+      );
+      expect(excepcion.detalle, contains('connectionError'));
+      expect(excepcion.detalle, contains('Connection refused'));
+    });
+
+    test('incluye el status HTTP cuando hubo respuesta', () {
+      final excepcion = ApiException.fromDioException(
+        _dioError(statusCode: 502, data: 'Bad Gateway'),
+      );
+      expect(excepcion.detalle, contains('badResponse'));
+      expect(excepcion.detalle, contains('HTTP 502'));
+    });
+
+    test('se recorta a 300 caracteres', () {
+      final excepcion = ApiException.fromDioException(
+        DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.unknown,
+          error: 'x' * 1000,
+        ),
+      );
+      expect(excepcion.detalle!.length, lessThanOrEqualTo(301));
     });
   });
 

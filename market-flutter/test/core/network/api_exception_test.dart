@@ -73,6 +73,25 @@ void main() {
       expect(excepcion.code, isNull);
     });
 
+    for (final status in [502, 503, 504]) {
+      test('$status sin JSON (proxy sin backend) avisa que el servidor no está '
+          'disponible, sin marcarlo como error de red', () {
+        final excepcion = ApiException.fromDioException(
+          _dioError(statusCode: status, data: ''),
+        );
+        expect(excepcion.message, ApiException.mensajeServidorNoDisponible);
+        expect(excepcion.status, status);
+        expect(excepcion.isNetworkError, isFalse);
+      });
+    }
+
+    test('503 con JSON del backend respeta el mensaje del backend', () {
+      final excepcion = ApiException.fromDioException(
+        _dioError(statusCode: 503, data: {'message': 'Mantenimiento.'}),
+      );
+      expect(excepcion.message, 'Mantenimiento.');
+    });
+
     test('cae a un mensaje genérico cuando no hay response en absoluto', () {
       final excepcion = ApiException.fromDioException(_dioError());
       expect(excepcion.message, 'Ocurrió un error inesperado.');

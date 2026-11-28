@@ -41,6 +41,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   final _precioCtrl = TextEditingController();
   final _precioAsignarCtrl = TextEditingController();
   final _costoCtrl = TextEditingController();
+  final _existenciaCtrl = TextEditingController();
+  final _existenciaAsignarCtrl = TextEditingController();
+  final _costoAsignarCtrl = TextEditingController();
 
   /// Último costo de compra en el grupo (producto existente sin asignar).
   Decimal? _ultimoCosto;
@@ -80,6 +83,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _precioCtrl.dispose();
     _precioAsignarCtrl.dispose();
     _costoCtrl.dispose();
+    _existenciaCtrl.dispose();
+    _existenciaAsignarCtrl.dispose();
+    _costoAsignarCtrl.dispose();
     super.dispose();
   }
 
@@ -114,6 +120,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted || ingresos.isEmpty || _consulta != consulta) return;
       final costo = ingresos.first.costoUnitario;
       setState(() => _ultimoCosto = costo);
+      if (_costoAsignarCtrl.text.trim().isEmpty) {
+        _costoAsignarCtrl.text = costo.toString();
+      }
       if (_precioAsignarCtrl.text.trim().isEmpty) {
         _precioAsignarCtrl.text = precioSugeridoDesdeCosto(
           costo,
@@ -162,6 +171,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       if (consulta.existente != null) {
         _precioAsignarCtrl.clear();
+        _existenciaAsignarCtrl.clear();
+        _costoAsignarCtrl.clear();
         setState(() {
           _consulta = consulta;
           _ultimoCosto = null;
@@ -195,6 +206,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _codigoInternoCtrl.text = codigo.length <= 40 ? codigo : '';
     _precioCtrl.clear();
     _costoCtrl.clear();
+    _existenciaCtrl.clear();
     _precioEditadoAMano = false;
     _imagenUrl = sugerencia?.imagenUrl;
     _fotoBytes = null;
@@ -330,6 +342,12 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         (precio == null || precio < Decimal.zero)) {
       error = 'El precio no es válido.';
     }
+    final existencia = validarExistenciaInicial(
+      cantidadTexto: _existenciaCtrl.text,
+      costoTexto: _costoCtrl.text,
+      tienePrecio: precio != null,
+    );
+    error ??= existencia.error;
     if (error != null) {
       setState(() => _error = error);
       return;
@@ -368,21 +386,27 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           avisoFoto = e.message;
         }
       }
+      final avisoExistencia = await _registrarExistencia(
+        tiendaId,
+        productoId,
+        existencia.valor,
+      );
       if (!mounted) return;
       ref.invalidate(catalogoProvider(tiendaId));
       _creadosEnSesion++;
+      final avisos = [
+        if (avisoFoto != null)
+          'La foto no se subió: $avisoFoto Escanéalo de nuevo para agregarla.',
+        ?avisoExistencia,
+      ];
       final base = precio == null
           ? '"$nombre" creado (sin precio: no aparecerá en el POS).'
-          : '"$nombre" creado con precio Q $precio.';
+          : '"$nombre" creado con precio Q $precio'
+                '${existencia.valor != null && avisoExistencia == null ? ' y existencia ${existencia.valor!.cantidad}' : ''}.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            avisoFoto == null
-                ? base
-                : '$base La foto no se subió: $avisoFoto '
-                      'Escanéalo de nuevo para agregarla.',
-          ),
-          duration: Duration(seconds: avisoFoto == null ? 2 : 6),
+          content: Text([base, ...avisos].join(' ')),
+          duration: Duration(seconds: avisos.isEmpty ? 2 : 8),
         ),
       );
       setState(() => _guardando = false);
@@ -396,10 +420,44 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     }
   }
 
+  /// Segundo paso del alta: el producto YA quedó creado/asignado. Si esto
+  /// falla no se deshace nada — se devuelve el aviso para mostrarlo; la
+  /// existencia se registra después con un ajuste de inventario.
+  Future<String?> _registrarExistencia(
+    int tiendaId,
+    int productoId,
+    ExistenciaInicial? existencia,
+  ) async {
+    if (existencia == null) return null;
+    try {
+      await ref
+          .read(altaRapidaApiProvider)
+          .registrarExistenciaInicial(
+            tiendaId: tiendaId,
+            productoId: productoId,
+            cantidad: existencia.cantidad,
+            costoUnitario: existencia.costo,
+          );
+      return null;
+    } on ApiException catch (e) {
+      return 'La existencia NO se registró (${e.message}); '
+          'regístrala con un ajuste de inventario.';
+    }
+  }
+
   Future<void> _asignarExistente(int tiendaId, ProductoExistente p) async {
     final precio = parseDecimalInput(_precioAsignarCtrl.text);
     if (precio == null || precio < Decimal.zero) {
       setState(() => _error = 'Escribe un precio válido.');
+      return;
+    }
+    final existencia = validarExistenciaInicial(
+      cantidadTexto: _existenciaAsignarCtrl.text,
+      costoTexto: _costoAsignarCtrl.text,
+      tienePrecio: true,
+    );
+    if (existencia.error != null) {
+      setState(() => _error = existencia.error);
       return;
     }
     setState(() {
@@ -414,10 +472,23 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
             tiendaId: tiendaId,
             precioVenta: precio,
           );
+      final avisoExistencia = await _registrarExistencia(
+        tiendaId,
+        p.id,
+        existencia.valor,
+      );
       if (!mounted) return;
       ref.invalidate(catalogoProvider(tiendaId));
+      final base =
+          '"${p.nombre}" asignado con precio Q $precio'
+          '${existencia.valor != null && avisoExistencia == null ? ' y existencia ${existencia.valor!.cantidad}' : ''}.';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"${p.nombre}" asignado con precio Q $precio.')),
+        SnackBar(
+          content: Text(
+            avisoExistencia == null ? base : '$base $avisoExistencia',
+          ),
+          duration: Duration(seconds: avisoExistencia == null ? 2 : 8),
+        ),
       );
       setState(() => _guardando = false);
       _siguiente(tiendaId);
@@ -430,17 +501,31 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     }
   }
 
-  Future<void> _crearMarca(String sugerida) async {
-    final ctrl = TextEditingController(text: sugerida);
-    final nombre = await showDialog<String>(
+  /// Diálogo con uno o más campos de texto obligatorios. Devuelve los valores
+  /// (recortados) o `null` si se canceló.
+  Future<List<String>?> _pedirCampos(
+    String titulo,
+    List<({String etiqueta, int max, String inicial})> campos,
+  ) async {
+    final ctrls = [
+      for (final c in campos) TextEditingController(text: c.inicial),
+    ];
+    final resultado = await showDialog<List<String>>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nueva marca'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLength: 100,
-          decoration: const InputDecoration(labelText: 'Nombre de la marca'),
+        title: Text(titulo),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < campos.length; i++)
+              TextField(
+                controller: ctrls[i],
+                autofocus: i == 0,
+                maxLength: campos[i].max,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: campos[i].etiqueta),
+              ),
+          ],
         ),
         actions: [
           TextButton(
@@ -448,26 +533,87 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+            onPressed: () {
+              final valores = [for (final c in ctrls) c.text.trim()];
+              if (valores.any((v) => v.isEmpty)) return;
+              Navigator.pop(context, valores);
+            },
             child: const Text('Crear'),
           ),
         ],
       ),
     );
-    ctrl.dispose();
-    if (nombre == null || nombre.isEmpty || !mounted) return;
+    for (final c in ctrls) {
+      c.dispose();
+    }
+    return resultado;
+  }
+
+  /// Crea en el backend y, si sale bien, recarga la lista y deja elegido lo
+  /// nuevo. Un error (p. ej. nombre duplicado, 409) se muestra arriba.
+  Future<void> _crearYElegir(Future<void> Function() accion) async {
     try {
-      final marca = await ref.read(altaRapidaApiProvider).crearMarca(nombre);
+      await accion();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.message);
+    }
+  }
+
+  Future<void> _crearCategoria() async {
+    final valores = await _pedirCampos('Nueva categoría', [
+      (etiqueta: 'Nombre de la categoría', max: 100, inicial: ''),
+    ]);
+    if (valores == null || !mounted) return;
+    await _crearYElegir(() async {
+      final id = await ref
+          .read(altaRapidaApiProvider)
+          .crearCategoria(valores[0]);
+      if (!mounted) return;
+      ref.invalidate(categoriasProvider);
+      setState(() {
+        _categoriaId = id;
+        _error = null;
+      });
+    });
+  }
+
+  Future<void> _crearMarca([String sugerida = '']) async {
+    final valores = await _pedirCampos('Nueva marca', [
+      (etiqueta: 'Nombre de la marca', max: 100, inicial: sugerida),
+    ]);
+    if (valores == null || !mounted) return;
+    await _crearYElegir(() async {
+      final marca = await ref
+          .read(altaRapidaApiProvider)
+          .crearMarca(valores[0]);
       if (!mounted) return;
       ref.invalidate(marcasActivasProvider);
       setState(() {
         _marcaId = marca.id;
         _marcaSugeridaSinCoincidencia = null;
+        _error = null;
       });
-    } on ApiException catch (e) {
+    });
+  }
+
+  Future<void> _crearUnidad() async {
+    final valores = await _pedirCampos('Nueva unidad de medida', [
+      (etiqueta: 'Nombre (p. ej. Libra)', max: 60, inicial: ''),
+      (etiqueta: 'Abreviación (p. ej. lb)', max: 10, inicial: ''),
+    ]);
+    if (valores == null || !mounted) return;
+    await _crearYElegir(() async {
+      final unidad = await ref
+          .read(altaRapidaApiProvider)
+          .crearUnidad(valores[0], valores[1]);
       if (!mounted) return;
-      setState(() => _error = e.message);
-    }
+      ref.invalidate(unidadesActivasProvider);
+      setState(() {
+        _unidadId = unidad.id;
+        _error = null;
+      });
+    });
   }
 
   @override
@@ -564,6 +710,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     final precio = consulta.precioVentaTienda;
     final puedeAsignar =
         ref.watch(authNotifierProvider).value?.can('PRODUCTOS_EDITAR') ?? false;
+    final puedeAjustarInventario =
+        ref.watch(authNotifierProvider).value?.can('INVENTARIO_AJUSTAR') ??
+        false;
     return [
       Card(
         child: ListTile(
@@ -601,6 +750,21 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
               prefixText: 'Q ',
             ),
           ),
+          if (puedeAjustarInventario) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _costoAsignarCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Costo unitario (obligatorio si hay existencia)',
+                prefixText: 'Q ',
+              ),
+            ),
+            const SizedBox(height: 12),
+            _campoExistencia(_existenciaAsignarCtrl),
+          ],
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _guardando ? null : () => _asignarExistente(tiendaId, p),
@@ -662,6 +826,22 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       const SizedBox(height: 4),
       Wrap(spacing: 8, runSpacing: 4, children: chips),
     ];
+  }
+
+  Widget _campoExistencia(TextEditingController controller) {
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: const InputDecoration(
+        labelText: 'Existencia inicial (opcional)',
+        suffixText: 'unidades',
+        helperMaxLines: 2,
+        helperText:
+            'Lo que hay hoy en la tienda. Se registra como ajuste de '
+            'inventario con el costo de arriba.',
+      ),
+    );
   }
 
   Widget _botonesFoto(
@@ -761,6 +941,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     final unidades = ref.watch(unidadesActivasProvider);
     final sesion = ref.watch(authNotifierProvider).value;
     final puedeCrearMarca = sesion?.can('MARCAS_CREAR') ?? false;
+    final puedeCrearCategoria = sesion?.can('CATEGORIAS_CREAR') ?? false;
+    final puedeCrearUnidad = sesion?.can('UNIDADES_MEDIDA_CREAR') ?? false;
+    final puedeAjustarInventario = sesion?.can('INVENTARIO_AJUSTAR') ?? false;
     // La foto se sube con `POST /productos/{id}/imagen`, que exige PRODUCTOS_EDITAR.
     final puedeSubirFoto = sesion?.can('PRODUCTOS_EDITAR') ?? false;
 
@@ -800,6 +983,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         id: (c) => c.id,
         nombre: (c) => c.nombre,
         alCambiar: (v) => setState(() => _categoriaId = v),
+        alCrear: puedeCrearCategoria ? _crearCategoria : null,
       ),
       const SizedBox(height: 12),
       _selector<OpcionCatalogo>(
@@ -809,6 +993,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         id: (m) => m.id,
         nombre: (m) => m.nombre,
         alCambiar: (v) => setState(() => _marcaId = v),
+        alCrear: puedeCrearMarca ? _crearMarca : null,
       ),
       if (_marcaSugeridaSinCoincidencia != null)
         Padding(
@@ -836,17 +1021,22 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         id: (u) => u.id,
         nombre: (u) => u.nombre,
         alCambiar: (v) => setState(() => _unidadId = v),
+        alCrear: puedeCrearUnidad ? _crearUnidad : null,
       ),
       const SizedBox(height: 12),
       TextField(
         controller: _costoCtrl,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
-          labelText: 'Costo (opcional, de la factura)',
+          labelText: puedeAjustarInventario
+              ? 'Costo unitario (de la factura)'
+              : 'Costo (opcional, de la factura)',
           prefixText: 'Q ',
+          helperMaxLines: 2,
           helperText:
               'Calcula el precio con ${_porcentaje(_consulta?.margenSugerido ?? margenSugeridoPorDefecto)} '
-              'de margen, redondeado a Q0.25. No se guarda.',
+              'de margen (redondeado a Q0.25)'
+              '${puedeAjustarInventario ? '. Obligatorio si registras existencia.' : '. No se guarda.'}',
         ),
         onChanged: _alCambiarCosto,
       ),
@@ -862,6 +1052,10 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         ),
         onChanged: (_) => _precioEditadoAMano = true,
       ),
+      if (puedeAjustarInventario) ...[
+        const SizedBox(height: 12),
+        _campoExistencia(_existenciaCtrl),
+      ],
       const SizedBox(height: 12),
       TextField(
         controller: _codigoInternoCtrl,
@@ -913,8 +1107,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     required int Function(T) id,
     required String Function(T) nombre,
     required ValueChanged<int?> alCambiar,
+    VoidCallback? alCrear,
   }) {
-    return datos.when(
+    final selector = datos.when(
       loading: () => const LinearProgressIndicator(),
       error: (_, _) => Text('No se pudo cargar: $etiqueta'),
       data: (items) {
@@ -933,6 +1128,18 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           onChanged: alCambiar,
         );
       },
+    );
+    if (alCrear == null) return selector;
+    return Row(
+      children: [
+        Expanded(child: selector),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(
+          onPressed: _guardando ? null : alCrear,
+          icon: const Icon(Icons.add),
+          tooltip: 'Crear ${etiqueta.replaceAll(' *', '').toLowerCase()}',
+        ),
+      ],
     );
   }
 

@@ -1982,3 +1982,18 @@ y no el backend). Producto nuevo: campo "Costo (opcional)" que no se guarda.
 Regla: `costo × (1 + margen)` redondeado hacia arriba a Q0.25
 (`precioSugeridoDesdeCosto`); margen global `app.alta-rapida.margen-sugerido`
 (`ALTA_RAPIDA_MARGEN_SUGERIDO`, 0.30). Margen por categoría: no hecho.
+
+### Alta rápida: crear catálogos y existencia inicial — built 2026-11-28
+
+Botón (+) junto a categoría/marca/unidad (`CATEGORIAS_CREAR`/`MARCAS_CREAR`/
+`UNIDADES_MEDIDA_CREAR`, hoy solo ADMIN) — crea vía los endpoints existentes,
+recarga la lista y deja elegido lo nuevo. **Existencia inicial** (solo con
+`INVENTARIO_AJUSTAR`): tras crear/asignar, la app registra un movimiento
+`AJUSTE_POSITIVO` (`POST /inventario/tiendas/{id}/movimientos`) — no `COMPRA`,
+para no contaminar "últimos ingresos" ni el costo sugerido. Lo compone el
+cliente porque `inventario` ya depende de `productos` (sin ciclo de módulos).
+Requiere precio (sin precio no hay asignación a la tienda → el inventario lo
+rechaza) y costo unitario (alimenta el costo promedio/utilidades; nunca se
+inventa). `validarExistenciaInicial` replica las reglas del backend para
+fallar ANTES de crear el producto; si el movimiento falla después, el
+producto queda creado y se avisa (no hay rollback entre las dos llamadas).

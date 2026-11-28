@@ -117,6 +117,48 @@ class AltaRapidaApi {
     );
   }
 
+  /// Existencia inicial: movimiento `AJUSTE_POSITIVO` en el kardex
+  /// (`POST /inventario/tiendas/{id}/movimientos`, `INVENTARIO_AJUSTAR`).
+  /// El backend exige cantidad entera > 0, costo con máx. 2 decimales, y que
+  /// el producto esté asignado a la tienda con ingreso permitido (el alta
+  /// rápida lo asigna así cuando lleva precio). No es `COMPRA` a propósito:
+  /// no hubo compra real, así que no debe aparecer como "último ingreso".
+  Future<void> registrarExistenciaInicial({
+    required int tiendaId,
+    required int productoId,
+    required Decimal cantidad,
+    required Decimal costoUnitario,
+  }) {
+    return _client.post<void>(
+      '/api/v1/inventario/tiendas/$tiendaId/movimientos',
+      data: {
+        'productoId': productoId,
+        'cantidad': cantidad.toString(),
+        'costoUnitario': costoUnitario.toString(),
+        'tipoMovimiento': 'AJUSTE_POSITIVO',
+      },
+      parser: (_) {},
+    );
+  }
+
+  /// `POST /categorias` (`CATEGORIAS_CREAR`). Devuelve el id creado.
+  Future<int> crearCategoria(String nombre) {
+    return _client.post<int>(
+      '/api/v1/categorias',
+      data: {'nombre': nombre},
+      parser: (data) => (data as Map<String, dynamic>)['id'] as int,
+    );
+  }
+
+  /// `POST /unidades-medida` (`UNIDADES_MEDIDA_CREAR`).
+  Future<OpcionCatalogo> crearUnidad(String nombre, String abreviacion) {
+    return _client.post<OpcionCatalogo>(
+      '/api/v1/unidades-medida',
+      data: {'nombre': nombre, 'abreviacion': abreviacion},
+      parser: (data) => OpcionCatalogo.fromJson(data as Map<String, dynamic>),
+    );
+  }
+
   Future<List<OpcionCatalogo>> _listar(String path) {
     return _client.get<List<OpcionCatalogo>>(
       path,

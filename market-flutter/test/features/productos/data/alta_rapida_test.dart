@@ -166,4 +166,27 @@ void main() {
       expect(v('5', '1.234').error, contains('2 decimales'));
     });
   });
+
+  group('descripcionCortaSugerida', () {
+    test('marca · presentación', () {
+      expect(
+        descripcionCortaSugerida(marca: 'Han RAn', presentacion: '70g'),
+        'Han RAn · 70g',
+      );
+    });
+
+    test('omite partes vacías y devuelve null si no hay nada', () {
+      expect(descripcionCortaSugerida(marca: 'Gamesa'), 'Gamesa');
+      expect(
+        descripcionCortaSugerida(marca: ' ', presentacion: '600 ml'),
+        '600 ml',
+      );
+      expect(descripcionCortaSugerida(), isNull);
+    });
+
+    test('recorta a 100 caracteres', () {
+      final texto = descripcionCortaSugerida(marca: 'M' * 120);
+      expect(texto!.length, 100);
+    });
+  });
 }

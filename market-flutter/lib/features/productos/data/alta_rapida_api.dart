@@ -35,6 +35,7 @@ class AltaRapidaApi {
     required int tiendaId,
     Decimal? precioVenta,
     String? imagenUrl,
+    String? descripcionCorta,
   }) {
     return _client.post<int>(
       '/api/v1/productos/alta-rapida',
@@ -42,6 +43,7 @@ class AltaRapidaApi {
         'codigoInterno': codigoInterno,
         'codigoBarras': codigoBarras,
         'nombre': nombre,
+        'descripcionCorta': descripcionCorta,
         'categoriaId': categoriaId,
         'marcaId': marcaId,
         'unidadMedidaId': unidadMedidaId,

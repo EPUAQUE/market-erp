@@ -369,6 +369,10 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         tiendaId: tiendaId,
         precioVenta: precio,
         imagenUrl: _fotoBytes == null ? _imagenUrl : null,
+        descripcionCorta: descripcionCortaSugerida(
+          marca: _nombreMarcaElegida(),
+          presentacion: _consulta?.sugerencia?.cantidad,
+        ),
       );
       // La foto va en una segunda llamada (multipart). Si falla, el producto
       // ya quedó creado — se avisa y se puede agregar la foto después
@@ -418,6 +422,14 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         _error = e.message;
       });
     }
+  }
+
+  String? _nombreMarcaElegida() {
+    final marcas = ref.read(marcasActivasProvider).value ?? const [];
+    for (final m in marcas) {
+      if (m.id == _marcaId) return m.nombre;
+    }
+    return null;
   }
 
   /// Segundo paso del alta: el producto YA quedó creado/asignado. Si esto

@@ -10,6 +10,21 @@ const _storage = FlutterSecureStorage();
 const _usuarioKey = 'inven365-huella-usuario';
 const _passwordKey = 'inven365-huella-password';
 
+/// Última tienda elegida en este dispositivo — para no pedir el selector de
+/// tienda en cada ingreso a quien tiene varias asignadas. No es sensible
+/// (solo un id); vive en SharedPreferences, no en el almacén seguro.
+const _ultimaTiendaKey = 'inven365-ultima-tienda';
+
+Future<int?> leerUltimaTienda() async {
+  final prefs = await SharedPreferences.getInstance();
+  return prefs.getInt(_ultimaTiendaKey);
+}
+
+Future<void> guardarUltimaTienda(int tiendaId) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setInt(_ultimaTiendaKey, tiendaId);
+}
+
 Future<bool> leerHuellaHabilitada() async {
   final prefs = await SharedPreferences.getInstance();
   return prefs.getBool(huellaHabilitadaKey) ?? false;

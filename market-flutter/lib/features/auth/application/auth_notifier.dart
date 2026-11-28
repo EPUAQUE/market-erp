@@ -28,15 +28,25 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       final token = await api.login(username, password);
       TokenService.instance.set(token);
       final sesion = await api.me();
-      // Con una sola tienda asignada no tiene sentido pedir que la elija —
-      // se salta el TiendaPickerScreen directo.
-      if (sesion.tiendaIds.length == 1) {
-        ref
-            .read(tiendaActivaProvider.notifier)
-            .seleccionar(sesion.tiendaIds.first);
-      }
+      await _seleccionarTiendaInicial(sesion);
       return sesion;
     });
+  }
+
+  /// Con una sola tienda asignada no tiene sentido pedir que la elija. Con
+  /// varias, se reusa la última elegida en este dispositivo si el usuario
+  /// todavía tiene acceso a ella; si no, queda `null` y el router muestra
+  /// TiendaPickerScreen.
+  Future<void> _seleccionarTiendaInicial(SesionUsuario sesion) async {
+    final notifier = ref.read(tiendaActivaProvider.notifier);
+    if (sesion.tiendaIds.length == 1) {
+      notifier.seleccionar(sesion.tiendaIds.first);
+      return;
+    }
+    final ultima = await leerUltimaTienda();
+    if (ultima != null && sesion.tiendaIds.contains(ultima)) {
+      notifier.seleccionar(ultima);
+    }
   }
 
   /// Reanuda la sesión gatillado tras una verificación biométrica exitosa
@@ -54,11 +64,7 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       state = await AsyncValue.guard(() async {
         final api = ref.read(authApiProvider);
         final sesion = await api.me();
-        if (sesion.tiendaIds.length == 1) {
-          ref
-              .read(tiendaActivaProvider.notifier)
-              .seleccionar(sesion.tiendaIds.first);
-        }
+        await _seleccionarTiendaInicial(sesion);
         return sesion;
       });
       if (!state.hasError) return true;
@@ -74,19 +80,18 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       final token = await api.login(credencial.usuario, credencial.password);
       TokenService.instance.set(token);
       final sesion = await api.me();
-      if (sesion.tiendaIds.length == 1) {
-        ref
-            .read(tiendaActivaProvider.notifier)
-            .seleccionar(sesion.tiendaIds.first);
-      }
+      await _seleccionarTiendaInicial(sesion);
       return sesion;
     });
     if (state.hasError) {
-      // Sin red la contraseña guardada no se puede validar — no borrarla:
-      // sigue sirviendo en cuanto vuelva la conexión. `state.error` queda
-      // para que LoginScreen muestre el mensaje/detalle correcto.
+      // Solo un rechazo de credenciales (401/400) prueba que la contraseña
+      // guardada ya no sirve. Sin red, servidor reiniciando (502/503), etc.
+      // NO se borra: sigue sirviendo en cuanto el servidor responda.
+      // `state.error` queda para que LoginScreen muestre el mensaje.
       final error = state.error;
-      if (error is ApiException && error.isNetworkError) return false;
+      final credencialRechazada =
+          error is ApiException && (error.status == 401 || error.status == 400);
+      if (!credencialRechazada) return false;
       // Contraseña guardada ya no sirve (la cambiaron, cuenta bloqueada,
       // etc.) — no insistir con ella en el próximo intento.
       await borrarCredencialHuella();
@@ -107,11 +112,10 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
     } finally {
       TokenService.instance.clear();
       await ApiClient.instance.clearCookies();
-      // Tablet compartida entre vendedores: no dejar el botón de huella
-      // ofreciendo reanudar la sesión de quien acaba de cerrarla, ni la
-      // contraseña guardada disponible para el siguiente que tome el tablet.
-      await guardarHuellaHabilitada(false);
-      await borrarCredencialHuella();
+      // La huella guardada NO se borra al salir (decisión del cliente,
+      // 2026-11-28): en esta etapa cada celular es de un solo usuario y la
+      // huella sustituye a la contraseña — "Salir" solo cierra la sesión.
+      // Para quitarla: "Usar otra cuenta" en LoginScreen.
       final store = await ref.read(localStoreProvider.future);
       await store.limpiarTodo();
       ref.read(tiendaActivaProvider.notifier).seleccionar(null);
@@ -129,7 +133,12 @@ class TiendaActivaNotifier extends Notifier<int?> {
   @override
   int? build() => null;
 
-  void seleccionar(int? tiendaId) => state = tiendaId;
+  /// Se recuerda en el dispositivo (para el próximo login), pero un `null`
+  /// (logout) NO borra lo recordado — es justo lo que se quiere reusar.
+  void seleccionar(int? tiendaId) {
+    state = tiendaId;
+    if (tiendaId != null) guardarUltimaTienda(tiendaId);
+  }
 }
 
 final tiendaActivaProvider = NotifierProvider<TiendaActivaNotifier, int?>(

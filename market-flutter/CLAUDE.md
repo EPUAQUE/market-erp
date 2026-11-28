@@ -1997,3 +1997,27 @@ rechaza) y costo unitario (alimenta el costo promedio/utilidades; nunca se
 inventa). `validarExistenciaInicial` replica las reglas del backend para
 fallar ANTES de crear el producto; si el movimiento falla después, el
 producto queda creado y se avisa (no hay rollback entre las dos llamadas).
+
+### Login persistente con huella (celular de un solo usuario) — built 2026-11-28
+
+Decisión del cliente para la etapa con celulares: la huella sustituye a la
+contraseña. Cambios sobre "Login con huella digital" (arriba):
+- Ya no hay casilla "Usar huella la próxima vez": tras un login con
+  contraseña exitoso, si el dispositivo tiene biometría y el usuario aún no
+  la activó, se ofrece con el diálogo NATIVO (`BiometricService.autenticar
+  (motivo:)`) — no un diálogo Flutter, porque el router ya está navegando y
+  `LoginScreen` puede desmontarse. Mismo usuario ya activado → solo
+  actualiza la contraseña guardada (cubre cambios de contraseña).
+- Con credencial guardada, `LoginScreen` abre en "modo huella" ("Hola,
+  usuario") y lanza el lector solo, una vez por arranque de la app
+  (`_autoHuellaHecha` estático — no tras un "Salir" en la misma ejecución).
+  Salidas: "Ingresar con contraseña" y "Usar otra cuenta" (borra la huella).
+- `logout()` YA NO borra la credencial ni la bandera de huella (antes sí,
+  pensado para tablets compartidas). Sigue limpiando Isar/cookies/token.
+- `reanudarConHuella()` solo borra la credencial ante 401/400; sin red,
+  502/503 u otros errores la conserva.
+- Última tienda elegida se recuerda (`inven365-ultima-tienda`,
+  SharedPreferences) y se reusa en el login si el usuario sigue teniendo
+  acceso — no se pide el selector de tienda cada vez.
+Riesgo aceptado: Android acepta CUALQUIER huella enrolada en el dispositivo;
+en tablets compartidas habrá que revisar este esquema.

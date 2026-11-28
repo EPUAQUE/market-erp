@@ -24,10 +24,12 @@ class BiometricService {
 
   /// `true` solo si el usuario completó la verificación biométrica real —
   /// nunca autentica solo porque el dispositivo la soporta.
-  Future<bool> autenticar() async {
+  Future<bool> autenticar({
+    String motivo = 'Confirma tu identidad para ingresar',
+  }) async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Confirma tu identidad para ingresar',
+        localizedReason: motivo,
         options: const AuthenticationOptions(
           biometricOnly: true,
           stickyAuth: true,

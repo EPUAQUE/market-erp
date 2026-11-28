@@ -15,6 +15,16 @@ import 'auth_pill_decoration.dart';
 /// sesión (esa persistencia ya la maneja la cookie de refresh, aparte).
 const _usuarioRecordadoKey = 'inven365-usuario-recordado';
 
+/// Login con dos modos:
+///
+/// - **Huella** (hay credencial guardada en este dispositivo): "Hola, usuario"
+///   y el lector de huella se abre solo al arrancar la app — la huella
+///   sustituye a la contraseña. "Ingresar con contraseña" y "Usar otra
+///   cuenta" quedan como salidas.
+/// - **Formulario** (usuario/contraseña): tras un login exitoso, si el
+///   dispositivo tiene huella y este usuario aún no la activó, se ofrece con
+///   el diálogo biométrico nativo ("Confirma tu huella…"); cancelarlo no
+///   afecta el login.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -23,14 +33,24 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  /// El lector se abre solo UNA vez por arranque de la app — no después de
+  /// un "Salir" explícito dentro de la misma ejecución (sería molesto).
+  static bool _autoHuellaHecha = false;
+
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   String? _errorMessage;
   String? _errorDetalle;
   bool _recordarme = false;
   bool _biometriaDisponible = false;
-  bool _usarHuella = false;
-  bool _mostrarBotonHuella = false;
+
+  /// Usuario con huella activada en este dispositivo, o `null`.
+  String? _usuarioHuella;
+
+  /// En modo huella, el formulario queda oculto hasta que se pida.
+  bool _mostrarFormulario = true;
+
+  bool get _modoHuella => _usuarioHuella != null && !_mostrarFormulario;
 
   @override
   void initState() {
@@ -44,7 +64,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final recordado = prefs.getString(_usuarioRecordadoKey);
     if (recordado != null && mounted) {
       setState(() {
-        _usernameController.text = recordado;
+        if (_usernameController.text.isEmpty) {
+          _usernameController.text = recordado;
+        }
         _recordarme = true;
       });
     }
@@ -52,13 +74,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _inicializarBiometria() async {
     final disponible = await BiometricService.instance.disponible();
-    final habilitada = await leerHuellaHabilitada();
+    final habilitada = disponible && await leerHuellaHabilitada();
+    final credencial = habilitada ? await leerCredencialHuella() : null;
     if (!mounted) return;
     setState(() {
       _biometriaDisponible = disponible;
-      _usarHuella = disponible && habilitada;
-      _mostrarBotonHuella = disponible && habilitada;
+      _usuarioHuella = credencial?.usuario;
+      _mostrarFormulario = credencial == null;
     });
+    if (credencial != null && !_autoHuellaHecha) {
+      _autoHuellaHecha = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onHuellaTap();
+      });
+    }
   }
 
   @override
@@ -94,23 +123,31 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else {
       await prefs.remove(_usuarioRecordadoKey);
     }
-    final habilitarHuella = _biometriaDisponible && _usarHuella;
-    if (habilitarHuella) {
-      // Confirma huella antes de guardar la contraseña — no basta con haber
-      // tecleado la contraseña correcta, evita que cualquiera que tome el
-      // tablet ya desbloqueado active login-solo-con-huella por otra persona.
-      final confirmado = await BiometricService.instance.autenticar();
-      if (confirmado) {
-        await guardarCredencialHuella(username, password);
-        await guardarHuellaHabilitada(true);
-      } else {
-        await guardarHuellaHabilitada(false);
-        await borrarCredencialHuella();
-      }
-    } else {
-      await guardarHuellaHabilitada(false);
-      await borrarCredencialHuella();
+    // Ojo: tras un login exitoso el router ya está navegando al POS y esta
+    // pantalla puede desmontarse — `_ofrecerHuella` no usa `context` ni
+    // `setState`, solo el diálogo biométrico nativo y el almacén seguro.
+    await _ofrecerHuella(username, password);
+  }
+
+  /// - Mismo usuario ya con huella → actualiza la contraseña guardada en
+  ///   silencio (cubre un cambio de contraseña).
+  /// - Si no → ofrece activarla con el diálogo nativo. Confirmar con la
+  ///   huella es obligatorio: evita que alguien con el celular desbloqueado
+  ///   active "entrar solo con huella" en nombre de otra persona.
+  Future<void> _ofrecerHuella(String username, String password) async {
+    if (!_biometriaDisponible) return;
+    final actual = await leerCredencialHuella();
+    final habilitada = await leerHuellaHabilitada();
+    if (habilitada && actual?.usuario == username) {
+      await guardarCredencialHuella(username, password);
+      return;
     }
+    final confirmado = await BiometricService.instance.autenticar(
+      motivo: 'Confirma tu huella para entrar sin contraseña la próxima vez',
+    );
+    if (!confirmado) return;
+    await guardarCredencialHuella(username, password);
+    await guardarHuellaHabilitada(true);
   }
 
   /// Mensaje para el usuario + detalle técnico (tipo de error, excepción de
@@ -155,20 +192,76 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final ok = await ref
         .read(authNotifierProvider.notifier)
         .reanudarConHuella();
-    if (!mounted) return;
+    if (!mounted || ok) return;
     final error = ref.read(authNotifierProvider).error;
-    if (!ok && error is ApiException && error.isNetworkError) {
+    if (error is ApiException && error.isNetworkError) {
       // Sin red: la credencial guardada se conserva (ver reanudarConHuella),
       // el botón de huella sigue disponible para reintentar.
       _mostrarErrorLogin(error);
       return;
     }
-    if (!ok) {
-      setState(() {
-        _mostrarBotonHuella = false;
-        _errorMessage = 'Tu sesión guardada expiró. Ingresa con tu contraseña.';
-      });
+    if (error is ApiException &&
+        error.message == ApiException.mensajeServidorNoDisponible) {
+      _mostrarErrorLogin(error);
+      return;
     }
+    // La contraseña guardada ya no sirve (la cambiaron, usuario bloqueado…):
+    // reanudarConHuella ya la borró. Al entrar con la contraseña nueva se
+    // vuelve a ofrecer la huella.
+    setState(() {
+      _usernameController.text = _usuarioHuella ?? _usernameController.text;
+      _usuarioHuella = null;
+      _mostrarFormulario = true;
+      _errorMessage =
+          'Tu contraseña guardada ya no es válida (¿la cambiaste?). '
+          'Ingresa con tu contraseña y vuelve a activar la huella.';
+      _errorDetalle = null;
+    });
+  }
+
+  void _ingresarConContrasena() {
+    setState(() {
+      _mostrarFormulario = true;
+      _usernameController.text = _usuarioHuella ?? '';
+      _errorMessage = null;
+      _errorDetalle = null;
+    });
+  }
+
+  /// Quita la huella guardada de ESTE dispositivo (no toca el servidor).
+  Future<void> _usarOtraCuenta() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Usar otra cuenta?'),
+        content: Text(
+          'Se quitará el ingreso con huella de "${_usuarioHuella ?? ''}" en '
+          'este celular. Podrá volver a activarlo entrando con su contraseña.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Quitar huella'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+    await borrarCredencialHuella();
+    await guardarHuellaHabilitada(false);
+    if (!mounted) return;
+    setState(() {
+      _usuarioHuella = null;
+      _mostrarFormulario = true;
+      _usernameController.clear();
+      _passwordController.clear();
+      _errorMessage = null;
+      _errorDetalle = null;
+    });
   }
 
   @override
@@ -197,7 +290,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const AuthBrandMark(),
                         const SizedBox(height: 18),
                         Text(
-                          'Bienvenido de nuevo',
+                          _modoHuella
+                              ? 'Hola, $_usuarioHuella'
+                              : 'Bienvenido de nuevo',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -210,216 +306,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           style: TextStyle(color: colors.textMuted),
                         ),
                         const SizedBox(height: 28),
-                        if (_mostrarBotonHuella) ...[
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              onPressed: loading ? null : _onHuellaTap,
-                              icon: const Icon(Icons.fingerprint),
-                              label: const Text('Ingresar con huella'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: colors.primary,
-                                side: BorderSide(color: colors.primary),
-                                shape: const StadiumBorder(),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Divider(
-                                  color: colors.textMuted.withValues(
-                                    alpha: 0.3,
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                child: Text(
-                                  'o ingresa con tu contraseña',
-                                  style: TextStyle(
-                                    color: colors.textMuted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Divider(
-                                  color: colors.textMuted.withValues(
-                                    alpha: 0.3,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        TextField(
-                          controller: _usernameController,
-                          decoration: authPillDecoration(context, 'Usuario'),
-                          style: TextStyle(color: colors.text),
-                          textInputAction: TextInputAction.next,
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _passwordController,
-                          decoration: authPillDecoration(context, 'Contraseña'),
-                          style: TextStyle(color: colors.text),
-                          obscureText: true,
-                          onSubmitted: (_) => _onSubmit(),
-                        ),
-                        const SizedBox(height: 4),
-                        // `Wrap` en vez de `Row`: a este ancho (tarjeta de
-                        // login, max 360px) "Recordarme" + "¿Olvidaste tu
-                        // contraseña?" casi no caben en una sola línea —
-                        // un `Row` con spaceBetween desborda (RenderFlex
-                        // overflowed), y `WrapAlignment.spaceBetween` sin
-                        // `spacing` los deja pegados (cero aire entre
-                        // textos) cuando el espacio libre es casi nulo.
-                        // `spacing` fijo garantiza un separador mínimo
-                        // siempre, y sigue bajando de línea sin romper si
-                        // algún día no cabe.
-                        Wrap(
-                          spacing: 16,
-                          runSpacing: 4,
-                          children: [
-                            GestureDetector(
-                              onTap: () =>
-                                  setState(() => _recordarme = !_recordarme),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    height: 24,
-                                    width: 24,
-                                    child: Checkbox(
-                                      value: _recordarme,
-                                      activeColor: colors.primary,
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      onChanged: (value) => setState(
-                                        () => _recordarme = value ?? false,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Recordarme',
-                                    style: TextStyle(color: colors.textMuted),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              onPressed: () => context.push('/olvide-password'),
-                              child: Text(
-                                '¿Olvidaste tu contraseña?',
-                                style: TextStyle(color: colors.primary),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_biometriaDisponible) ...[
-                          const SizedBox(height: 4),
-                          GestureDetector(
-                            onTap: () =>
-                                setState(() => _usarHuella = !_usarHuella),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  height: 24,
-                                  width: 24,
-                                  child: Checkbox(
-                                    value: _usarHuella,
-                                    activeColor: colors.primary,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onChanged: (value) => setState(
-                                      () => _usarHuella = value ?? false,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Usar huella la próxima vez',
-                                  style: TextStyle(color: colors.textMuted),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (_errorMessage != null) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.danger.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _errorMessage!,
-                                  style: TextStyle(
-                                    color: colors.danger,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                if (_errorDetalle != null) ...[
-                                  const SizedBox(height: 6),
-                                  // Seleccionable para poder copiarlo y
-                                  // mandarlo a soporte.
-                                  SelectableText(
-                                    'Detalle: $_errorDetalle',
-                                    style: TextStyle(
-                                      color: colors.textMuted,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 22),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: loading ? null : _onSubmit,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: colors.primary,
-                              shape: const StadiumBorder(),
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                            ),
-                            child: loading
-                                ? const SizedBox(
-                                    height: 18,
-                                    width: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Text('Ingresar'),
-                          ),
-                        ),
+                        if (_modoHuella)
+                          ..._vistaHuella(colors, loading)
+                        else
+                          ..._formulario(context, colors, loading),
                       ],
                     ),
                   ),
@@ -430,5 +320,211 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         },
       ),
     );
+  }
+
+  List<Widget> _vistaHuella(AppColors colors, bool loading) {
+    return [
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: loading ? null : _onHuellaTap,
+          icon: loading
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.fingerprint, size: 28),
+          label: const Text('Ingresar con huella'),
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.primary,
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+        ),
+      ),
+      ..._cajaError(colors),
+      const SizedBox(height: 18),
+      TextButton(
+        onPressed: loading ? null : _ingresarConContrasena,
+        child: Text(
+          'Ingresar con contraseña',
+          style: TextStyle(color: colors.primary),
+        ),
+      ),
+      TextButton(
+        onPressed: loading ? null : _usarOtraCuenta,
+        child: Text(
+          'Usar otra cuenta',
+          style: TextStyle(color: colors.textMuted),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _formulario(
+    BuildContext context,
+    AppColors colors,
+    bool loading,
+  ) {
+    return [
+      if (_usuarioHuella != null) ...[
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: loading
+                ? null
+                : () => setState(() => _mostrarFormulario = false),
+            icon: const Icon(Icons.fingerprint),
+            label: Text('Volver a ingresar con huella ($_usuarioHuella)'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.primary,
+              side: BorderSide(color: colors.primary),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+      ],
+      TextField(
+        controller: _usernameController,
+        decoration: authPillDecoration(context, 'Usuario'),
+        style: TextStyle(color: colors.text),
+        textInputAction: TextInputAction.next,
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _passwordController,
+        decoration: authPillDecoration(context, 'Contraseña'),
+        style: TextStyle(color: colors.text),
+        obscureText: true,
+        onSubmitted: (_) => _onSubmit(),
+      ),
+      const SizedBox(height: 4),
+      // `Wrap` en vez de `Row`: a este ancho (tarjeta de login, max 360px)
+      // "Recordarme" + "¿Olvidaste tu contraseña?" casi no caben en una sola
+      // línea — un `Row` con spaceBetween desborda (RenderFlex overflowed),
+      // y `WrapAlignment.spaceBetween` sin `spacing` los deja pegados (cero
+      // aire entre textos) cuando el espacio libre es casi nulo. `spacing`
+      // fijo garantiza un separador mínimo siempre, y sigue bajando de línea
+      // sin romper si algún día no cabe.
+      Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        children: [
+          GestureDetector(
+            onTap: () => setState(() => _recordarme = !_recordarme),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: Checkbox(
+                    value: _recordarme,
+                    activeColor: colors.primary,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (value) =>
+                        setState(() => _recordarme = value ?? false),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('Recordarme', style: TextStyle(color: colors.textMuted)),
+              ],
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => context.push('/olvide-password'),
+            child: Text(
+              '¿Olvidaste tu contraseña?',
+              style: TextStyle(color: colors.primary),
+            ),
+          ),
+        ],
+      ),
+      if (_biometriaDisponible && _usuarioHuella == null) ...[
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Icon(Icons.fingerprint, size: 18, color: colors.textMuted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Al ingresar podrás activar tu huella para no escribir la '
+                'contraseña la próxima vez.',
+                style: TextStyle(color: colors.textMuted, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      ],
+      ..._cajaError(colors),
+      const SizedBox(height: 22),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: loading ? null : _onSubmit,
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.primary,
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+          child: loading
+              ? const SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Ingresar'),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _cajaError(AppColors colors) {
+    if (_errorMessage == null) return const [];
+    return [
+      const SizedBox(height: 14),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.danger.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _errorMessage!,
+              style: TextStyle(
+                color: colors.danger,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (_errorDetalle != null) ...[
+              const SizedBox(height: 6),
+              // Seleccionable para poder copiarlo y mandarlo a soporte.
+              SelectableText(
+                'Detalle: $_errorDetalle',
+                style: TextStyle(color: colors.textMuted, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
   }
 }

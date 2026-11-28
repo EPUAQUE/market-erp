@@ -102,7 +102,8 @@ export function useProductos() {
       if (resultado.creados > 0) await cargar()
       return resultado
     } catch (error) {
-      importarError.value = error instanceof ApiClientError ? error.message : 'No se pudo importar el archivo.'
+      importarError.value =
+        error instanceof ApiClientError ? error.message : 'No se pudo importar el archivo.'
       return null
     } finally {
       importarLoading.value = false

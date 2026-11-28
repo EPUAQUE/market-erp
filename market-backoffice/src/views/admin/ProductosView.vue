@@ -270,8 +270,8 @@ onMounted(async () => {
       <form class="space-y-3" @submit.prevent="onSubmitImportar">
         <p class="text-sm text-mk-text/70">
           Archivo .xlsx con hoja "Productos": Código interno, Código de barras, Nombre, Descripción,
-          Descripción corta, Categoría, Marca, Unidad de medida. Categoría, marca y unidad de medida se
-          crean automáticamente si el nombre todavía no existe en el catálogo.
+          Descripción corta, Categoría, Marca, Unidad de medida. Categoría, marca y unidad de medida se crean
+          automáticamente si el nombre todavía no existe en el catálogo.
         </p>
         <input
           type="file"
@@ -301,7 +301,11 @@ onMounted(async () => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="e in resultadoImportar.errores" :key="e.fila" class="border-b border-mk-border last:border-0">
+                <tr
+                  v-for="e in resultadoImportar.errores"
+                  :key="e.fila"
+                  class="border-b border-mk-border last:border-0"
+                >
                   <td class="py-1 pr-2">{{ e.fila }}</td>
                   <td class="py-1 pr-2">{{ e.codigoInterno || '—' }}</td>
                   <td class="py-1 text-mk-danger">{{ e.motivo }}</td>

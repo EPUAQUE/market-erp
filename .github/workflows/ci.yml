@@ -93,6 +93,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Java fijo para Gradle/AGP: sin esto el build de Android usa el JDK
+      # por defecto del runner (hoy Java 25), que el Gradle del proyecto no
+      # soporta ("What went wrong: 25.0.5.1") — el APK de main falló así en
+      # todos los merges hasta que se fijó.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.38.8"
@@ -125,11 +134,12 @@ jobs:
         working-directory: market-flutter
         run: flutter build web --dart-define=API_BASE_URL=https://ci-placeholder.invalid
 
-      # APK de release solo en main: firma con la debug key (no hay
-      # signingConfigs propio todavía) — sirve como smoke build, no para
-      # publicar. Ver PLAN_MEJORAS.md Fase 9.
-      - name: Build APK release (solo main)
-        if: github.ref == 'refs/heads/main'
+      # APK de release en TODOS los PRs (antes solo en main): un build de
+      # Android roto (p. ej. reglas R8 de un plugin nativo nuevo, PR #43/#44)
+      # debe frenar el PR, no aparecer después del merge. Firma con la debug
+      # key (no hay signingConfigs propio todavía) — smoke build, no para
+      # publicar. El artifact se sube solo en main. Ver PLAN_MEJORAS.md Fase 9.
+      - name: Build APK release
         working-directory: market-flutter
         run: flutter build apk --release --dart-define=API_BASE_URL=https://ci-placeholder.invalid
 

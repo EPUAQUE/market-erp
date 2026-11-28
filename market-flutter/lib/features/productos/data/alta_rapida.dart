@@ -157,6 +157,20 @@ class ConsultaCodigoBarras {
   final Decimal margenSugerido;
 }
 
+/// Descripción corta automática del alta rápida: "Marca · presentación"
+/// (p. ej. "Han RAn · 70g"), la línea gris bajo el nombre en la tarjeta del
+/// POS, que ayuda a distinguir productos parecidos. Omite las partes vacías;
+/// `null` si no hay nada que poner. Máx. 100 caracteres (límite del backend).
+String? descripcionCortaSugerida({String? marca, String? presentacion}) {
+  final partes = [
+    for (final p in [marca, presentacion])
+      if (p != null && p.trim().isNotEmpty) p.trim(),
+  ];
+  if (partes.isEmpty) return null;
+  final texto = partes.join(' · ');
+  return texto.length <= 100 ? texto : texto.substring(0, 100).trim();
+}
+
 typedef ExistenciaInicial = ({Decimal cantidad, Decimal costo});
 
 /// Valida los campos de existencia inicial con las mismas reglas que el

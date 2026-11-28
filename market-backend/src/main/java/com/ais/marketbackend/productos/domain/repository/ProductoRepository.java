@@ -13,6 +13,10 @@ public interface ProductoRepository {
 
     boolean existsByCodigoInterno(String codigoInterno);
 
+    boolean existsByCodigoBarras(String codigoBarras);
+
+    Optional<Producto> findByCodigoBarras(String codigoBarras);
+
     /** Sin paginar — uso interno. El endpoint público usa la variante paginada. */
     List<Producto> findAll();
 

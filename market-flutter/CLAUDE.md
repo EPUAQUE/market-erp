@@ -1868,3 +1868,51 @@ entorno que la sección anterior; sigue pendiente el primer click-test real
 de huella con contraseña guardada, tanto guardando la credencial como
 reanudando sesión con el refresh token ya vencido.
 
+
+### Alta rápida de productos por escaneo + Open Food Facts — built 2026-11-28
+
+Pedido del cliente: cargar productos sin digitar todo. Pantalla
+`/alta-rapida` (`productos/presentation/alta_rapida_screen.dart`), acceso
+desde el menú del POS, gateada por `PRODUCTOS_CREAR` (hoy solo ADMIN — no
+se sembró a otros roles sin pedido explícito). Flujo: escanear (cámara o
+pistola USB/Bluetooth que escribe en el campo) → si el código existe se
+muestra (y si no está asignado a esta tienda, se puede asignar con precio
+vía `POST /productos/{id}/tiendas`, requiere `PRODUCTOS_EDITAR`); si no
+existe, el backend consulta Open Food Facts y precarga nombre (+
+presentación), marca e imagen. Categoría/marca/unidad son "pegajosas" entre
+productos; código interno = código de barras por defecto; si la marca
+sugerida no existe se ofrece crearla (`MARCAS_CREAR`). Al guardar vuelve a
+abrir la cámara si el escaneo anterior fue con cámara.
+
+Backend (nuevo `ProductoAltaRapidaController`):
+`GET /productos/alta-rapida/consulta?codigoBarras=&tiendaId=` y
+`POST /productos/alta-rapida` (crea producto + asigna precio a la tienda en
+una transacción; sin precio, solo crea). Open Food Facts vive tras el puerto
+`CatalogoExternoProductos` (`OpenFoodFactsCatalogoExterno`, timeout 4 s,
+solo GTIN de 8-14 dígitos, User-Agent genérico); cualquier fallo degrada a
+"sin sugerencia". Config `app.catalogo-externo.open-food-facts.*`
+(`OPEN_FOOD_FACTS_ENABLED`), apagado en el perfil `test`. De paso:
+`ProductoServiceImpl.crear` ahora rechaza un código de barras duplicado con
+409 `PRODUCTO_DUPLICADO` (antes el UNIQUE de BD salía como "la categoría,
+marca o unidad no existe"). La imagen de Open Food Facts se guarda como URL
+absoluta externa (`Environment.resolverImagenUrl` ya las soporta).
+
+Verificado: tests unitarios backend (servicio, adaptador OFF, 26 en el
+módulo productos) y Flutter (`flutter analyze` limpio, `flutter test`
+108/108); formato real de la API v2 de Open Food Facts confirmado con
+`curl`. **No click-testeado** en la app contra el backend real.
+
+**Fotos propias (mismo día)**: nueva dependencia `image_picker`. En el
+formulario de producto nuevo, si Open Food Facts no trae imagen (o se quiere
+otra) se ofrece "Tomar foto" / "Elegir de galería" (galería = imágenes ya
+descargadas del catálogo del proveedor, WhatsApp, etc.). La foto propia
+tiene prioridad sobre la URL sugerida. Se reduce a 1200 px / calidad 80 y se
+rechaza en cliente si pasa de 2 MB (límite del backend). Se sube en una
+segunda llamada al endpoint existente `POST /productos/{id}/imagen`
+(`AltaRapidaApi.subirImagen`, `PRODUCTOS_EDITAR`); si esa subida falla, el
+producto ya quedó creado y se avisa para reintentar escaneándolo de nuevo.
+Un producto existente sin imagen también ofrece agregar foto. Ojo: como
+`mobile_scanner` declara el permiso CAMERA, Android exige que esté concedido
+para la cámara de `image_picker`; si no lo está se muestra un error (no se
+pide el permiso desde esta pantalla). Verificado: `flutter analyze`,
+`flutter test` 108/108 y `flutter build apk --debug`; sin click-test real.

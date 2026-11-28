@@ -3,10 +3,13 @@ package com.ais.marketbackend.productos.application.services.interfaces;
 import com.ais.marketbackend.productos.application.dtos.ProductoResumen;
 import com.ais.marketbackend.shared.domain.Pagina;
 import java.util.List;
+import java.util.Optional;
 
 public interface ProductoService {
 
     ProductoResumen obtener(Long id);
+
+    Optional<ProductoResumen> buscarPorCodigoBarras(String codigoBarras);
 
     ProductoResumen crear(
             String codigoInterno, String codigoBarras, String nombre, String descripcion, String descripcionCorta,

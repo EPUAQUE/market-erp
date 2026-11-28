@@ -153,6 +153,14 @@ app:
     # PasswordResetMailSenderImpl para armar el enlace del correo de "olvidé mi
     # contraseña". Mismo SMTP (ALERT_SMTP_*) que AlertaEmailService, sin config nueva.
     password-reset-url: ${FRONTEND_PASSWORD_RESET_URL:https://inven365.com.gt/restablecer-password}
+  catalogo-externo:
+    # Alta rápida por escaneo (app Flutter): sugiere nombre/marca/imagen desde
+    # Open Food Facts cuando el código de barras no existe en el catálogo propio.
+    # Cualquier fallo/timeout degrada a "sin sugerencia" — nunca bloquea el alta.
+    open-food-facts:
+      enabled: ${OPEN_FOOD_FACTS_ENABLED:true}
+      base-url: ${OPEN_FOOD_FACTS_BASE_URL:https://world.openfoodfacts.org}
+      timeout: ${OPEN_FOOD_FACTS_TIMEOUT:PT4S}
 
 logging:
   level:

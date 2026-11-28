@@ -26,3 +26,7 @@ app:
     enabled: ${SEED_ENABLED:true}
     admin-username: ${SEED_ADMIN_USERNAME:admin}
     admin-password: ${SEED_ADMIN_PASSWORD:Admin1234!Seguro}
+  catalogo-externo:
+    open-food-facts:
+      # Los tests nunca salen a internet.
+      enabled: false

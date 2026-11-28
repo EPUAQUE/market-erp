@@ -8,6 +8,7 @@ import com.ais.marketbackend.productos.domain.repository.ProductoRepository;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,12 +27,27 @@ public class ProductoServiceImpl implements ProductoService {
     }
 
     @Override
+    public Optional<ProductoResumen> buscarPorCodigoBarras(String codigoBarras) {
+        if (codigoBarras == null || codigoBarras.isBlank()) {
+            return Optional.empty();
+        }
+        return productoRepository.findByCodigoBarras(codigoBarras.trim()).map(this::toResumen);
+    }
+
+    @Override
     @Transactional
     public ProductoResumen crear(
             String codigoInterno, String codigoBarras, String nombre, String descripcion, String descripcionCorta,
             Long categoriaId, Long marcaId, Long unidadMedidaId, String imagenUrl) {
         if (productoRepository.existsByCodigoInterno(codigoInterno)) {
             throw new ProductoDuplicadoException(codigoInterno);
+        }
+        // `codigo_barras` es UNIQUE en BD: sin este chequeo previo el
+        // DataIntegrityViolationException lo traducía el adapter como "la
+        // categoría, marca o unidad de medida no existe" — mensaje engañoso.
+        if (codigoBarras != null && !codigoBarras.isBlank()
+                && productoRepository.existsByCodigoBarras(codigoBarras.trim())) {
+            throw ProductoDuplicadoException.porCodigoBarras(codigoBarras.trim());
         }
         Producto producto = Producto.nuevo(
                 codigoInterno, codigoBarras, nombre, descripcion, descripcionCorta, categoriaId, marcaId,

@@ -20,6 +20,12 @@ import org.springframework.web.client.RestClient;
  * cobertura de marcas internacionales; los productos locales de Guatemala
  * muchas veces no aparecen — por eso todo fallo degrada a "sin sugerencia".
  *
+ * <p>Consulta con {@code product_type=all}: un producto que no es alimento
+ * (champú, jabón, detergente, comida de mascota) vive en una base hermana
+ * (Open Beauty / Products / Pet Food Facts) y la API responde con un 302
+ * hacia ella — por eso el cliente HTTP sigue redirecciones. Sin esto, todo
+ * lo que no es comida salía como "no encontrado".
+ *
  * <p>El User-Agent es genérico a propósito (Open Food Facts pide identificar
  * la app); no se envía ningún dato del cliente ni del usuario.
  */
@@ -32,7 +38,13 @@ public class OpenFoodFactsCatalogoExterno implements CatalogoExternoProductos {
     private static final Pattern CODIGO_GTIN = Pattern.compile("\\d{8,14}");
 
     private static final String CAMPOS = "product_name,product_name_es,generic_name_es,brands,quantity,"
-            + "image_front_url,image_url";
+            + "image_front_url,image_url,product_type";
+
+    private static final Map<String, String> FUENTE_POR_TIPO = Map.of(
+            "food", "Open Food Facts",
+            "beauty", "Open Beauty Facts",
+            "product", "Open Products Facts",
+            "petfood", "Open Pet Food Facts");
 
     private final RestClient restClient;
     private final boolean habilitado;
@@ -42,7 +54,11 @@ public class OpenFoodFactsCatalogoExterno implements CatalogoExternoProductos {
             @Value("${app.catalogo-externo.open-food-facts.enabled:true}") boolean habilitado,
             @Value("${app.catalogo-externo.open-food-facts.timeout:PT4S}") Duration timeout) {
         this.habilitado = habilitado;
-        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(timeout).build();
+        // NORMAL: sigue los 302 hacia las bases hermanas (nunca de https a http).
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(timeout)
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(timeout);
         this.restClient = RestClient.builder()
@@ -59,7 +75,9 @@ public class OpenFoodFactsCatalogoExterno implements CatalogoExternoProductos {
         }
         try {
             Map<?, ?> respuesta = restClient.get()
-                    .uri(uri -> uri.path("/api/v2/product/{codigo}.json").queryParam("fields", CAMPOS)
+                    .uri(uri -> uri.path("/api/v2/product/{codigo}.json")
+                            .queryParam("product_type", "all")
+                            .queryParam("fields", CAMPOS)
                             .build(codigoBarras))
                     .retrieve()
                     .body(Map.class);
@@ -90,7 +108,14 @@ public class OpenFoodFactsCatalogoExterno implements CatalogoExternoProductos {
         }
         return Optional.of(new DatosProductoExterno(
                 recortar(nombre, 150), recortar(marca, 100), recortar(cantidad, 50), recortarUrl(imagenUrl),
-                "Open Food Facts"));
+                fuente(texto(producto, "product_type"))));
+    }
+
+    /** Map.of no acepta claves null: sin product_type (respuestas viejas) se asume alimento. */
+    private static String fuente(String tipoProducto) {
+        return tipoProducto == null
+                ? "Open Food Facts"
+                : FUENTE_POR_TIPO.getOrDefault(tipoProducto, "Open Food Facts");
     }
 
     private static String texto(Map<?, ?> mapa, String clave) {

@@ -4,7 +4,10 @@ import '../../../core/connectivity/backend_reachability_provider.dart';
 import '../../../core/db/local_store_provider.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../auth/application/auth_notifier.dart';
 import '../../clientes/application/clientes_provider.dart';
+import '../../impresion/application/impresora_provider.dart';
+import '../../impresion/domain/ticket_venta.dart';
 import '../data/venta_pendiente_local.dart';
 import 'carrito_notifier.dart';
 import '../data/venta_api.dart';
@@ -33,11 +36,15 @@ class CheckoutState {
     this.loading = false,
     this.error,
     this.ventaCompletada = false,
+    this.ticket,
   });
 
   final bool loading;
   final String? error;
   final bool ventaCompletada;
+
+  /// Ticket de la venta recién completada — lo imprime `CobroSheet`.
+  final TicketVenta? ticket;
 }
 
 /// Orquesta crear → completar. El backend ahora resuelve el ingreso
@@ -80,6 +87,9 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     int? clienteId,
     int? clientePendienteLocalId,
     Map<MetodoPago, Decimal>? desglose,
+    Decimal? montoRecibido,
+    String? clienteNombre,
+    String? clienteNit,
   }) async {
     final carrito = ref.read(carritoProvider);
     if (carrito.estaVacio) {
@@ -97,8 +107,9 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
           message: 'El pago mixto requiere conexión a internet.',
         );
       }
+      int? ventaId;
       if (hayRed) {
-        await _confirmarOnline(
+        ventaId = await _confirmarOnline(
           tiendaId: tiendaId,
           metodo: metodo,
           clienteId: clienteId,
@@ -117,8 +128,25 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
         );
       }
 
+      final ticket = TicketVenta(
+        ventaId: ventaId,
+        correlationId: correlationId,
+        fecha: DateTime.now(),
+        lineas: carrito.lineas,
+        total: carrito.total,
+        metodo: metodo,
+        desglose: metodo == MetodoPago.mixto ? desglose : null,
+        montoRecibido: metodo == MetodoPago.efectivo ? montoRecibido : null,
+        cambio: metodo == MetodoPago.efectivo && montoRecibido != null
+            ? calcularCambio(total: carrito.total, montoRecibido: montoRecibido)
+            : null,
+        clienteNombre: clienteNombre,
+        clienteNit: clienteNit,
+        atendio: ref.read(authNotifierProvider).value?.username,
+      );
+      ref.read(ultimoTicketProvider.notifier).registrar(ticket);
       ref.read(carritoProvider.notifier).vaciar();
-      state = const CheckoutState(ventaCompletada: true);
+      state = CheckoutState(ventaCompletada: true, ticket: ticket);
     } on ApiException catch (error) {
       state = CheckoutState(error: error.message);
     } catch (_) {
@@ -126,7 +154,8 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     }
   }
 
-  Future<void> _confirmarOnline({
+  /// Devuelve el id de servidor de la venta creada (para el ticket).
+  Future<int> _confirmarOnline({
     required int tiendaId,
     required MetodoPago metodo,
     required String correlationId,
@@ -165,6 +194,7 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
           );
       if (!yaCompletada) rethrow;
     }
+    return creada.id;
   }
 
   Future<void> _confirmarOffline({

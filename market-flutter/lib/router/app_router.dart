@@ -11,6 +11,7 @@ import '../features/cuentas_por_cobrar/presentation/cuentas_por_cobrar_screen.da
 import '../features/cuentas_por_pagar/presentation/cuentas_por_pagar_screen.dart';
 import '../features/dashboard/presentation/dashboard_router_screen.dart';
 import '../features/inventario/presentation/inventario_grupo_screen.dart';
+import '../features/impresion/presentation/impresora_screen.dart';
 import '../features/inventario/presentation/inventario_ingresos_screen.dart';
 import '../features/productos/presentation/alta_rapida_screen.dart';
 import '../features/sync/presentation/pendientes_error_screen.dart';
@@ -129,6 +130,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/alta-rapida',
         builder: (context, state) => const AltaRapidaScreen(),
+      ),
+      GoRoute(
+        path: '/impresora',
+        builder: (context, state) => const ImpresoraScreen(),
       ),
       GoRoute(
         path: '/pendientes-error',

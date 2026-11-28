@@ -1869,6 +1869,45 @@ de huella con contraseña guardada, tanto guardando la credencial como
 reanudando sesión con el refresh token ya vencido.
 
 
+### Impresión de tickets por USB (térmica 80 mm) — built 2026-10-27
+
+Pedido del cliente: imprimir ticket en térmicas **SAT 15T2U / SAT Q22UE**
+conectadas por USB OTG a la tablet Android, papel 80 mm, sin gaveta. Sin
+paquetes de terceros (los plugins de impresión térmica de pub.dev están
+mayormente abandonados y rompen con AGP nuevo):
+
+- **Nativo**: `android/.../ImpresoraUsbChannel.kt`, registrado en
+  `MainActivity.configureFlutterEngine`, canal `inven365/impresora_usb` con
+  `listar` (dispositivos con endpoint bulk OUT, prefiere clase USB 7) e
+  `imprimir` (pide el permiso USB de Android si falta, `bulkTransfer` en
+  bloques de 16 KB en un hilo aparte). Manifest declara
+  `android.hardware.usb.host` como `required="false"`.
+- **ESC/POS**: `impresion/domain/escpos.dart`, generador mínimo propio
+  (48 columnas fuente A, página de códigos PC850 para tildes/ñ/¿¡, corte
+  parcial `GS V 66`). `ticket_venta.dart` arma el ticket (`TicketVenta`, sin
+  backend: no existe endpoint de ticket) y la hoja de prueba.
+- **Config por dispositivo** (`SharedPreferences`): impresora elegida
+  (vendorId+productId — el `deviceName` cambia al reconectar), encabezado
+  (1ª línea en grande: nombre del negocio, luego NIT/dirección), pie
+  (por defecto "Este ticket no es factura"), impresión automática al cobrar.
+  Pantalla `/impresora` (icono en el app bar del POS, sin permiso especial)
+  con prueba de impresión y "Reimprimir último ticket" (solo el último de
+  esta sesión de la app — reimprimir ventas viejas requeriría un endpoint
+  de detalle de venta con líneas, no hecho).
+- **Cobro**: `CheckoutNotifier` arma el `TicketVenta` al completar (id de
+  servidor si fue online; si quedó en cola offline, "pendiente de
+  sincronizar" + los primeros 8 caracteres del `correlationId`).
+  `CobroSheet` imprime tras cerrar la hoja; un fallo de impresión **nunca**
+  afecta la venta — solo muestra SnackBar con REINTENTAR. El encabezado no
+  sale de la tienda del backend porque `GET /tiendas` exige permisos de
+  administración que CAJERO no tiene.
+
+Verificado: `flutter analyze` limpio, `flutter test` 102/102 (tests nuevos
+en `test/features/impresion/`), `flutter build apk --debug` compila el
+Kotlin. **No verificado con la impresora real** — falta probar en la tablet:
+permiso USB, que la SAT acepte PC850 (si salen símbolos raros en las tildes,
+cambiar `ESC t 2` por la página que indique su manual) y el corte.
+
 ### Alta rápida de productos por escaneo + Open Food Facts — built 2026-11-28
 
 Pedido del cliente: cargar productos sin digitar todo. Pantalla
@@ -1916,3 +1955,16 @@ Un producto existente sin imagen también ofrece agregar foto. Ojo: como
 para la cámara de `image_picker`; si no lo está se muestra un error (no se
 pide el permiso desde esta pantalla). Verificado: `flutter analyze`,
 `flutter test` 108/108 y `flutter build apk --debug`; sin click-test real.
+
+### Detalle técnico del error en el login — built 2026-11-28
+
+`ApiException` ganó `detalle` (tipo de `DioException` + excepción subyacente,
+p. ej. `connectionTimeout` o `SocketException: ...`, HTTP status si hubo
+respuesta; máx. 300 caracteres, sin cuerpo de request ni credenciales).
+`LoginScreen` lo muestra (seleccionable) debajo del mensaje de error para
+diagnosticar en campo sin cables — salvo en 401/400/429, que siguen
+genéricos para no filtrar qué usuarios existen. Errores de servidor que no
+son de credenciales ya no se muestran como "Usuario o contraseña
+incorrectos". **Bug corregido**: `reanudarConHuella()` borraba la contraseña
+guardada y desactivaba la huella ante cualquier error, incluido un fallo de
+red — ahora, sin red, la conserva y el login muestra el error de conexión.

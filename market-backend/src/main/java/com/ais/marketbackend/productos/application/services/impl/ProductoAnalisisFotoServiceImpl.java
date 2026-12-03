@@ -64,7 +64,8 @@ public class ProductoAnalisisFotoServiceImpl implements ProductoAnalisisFotoServ
             throw AnalisisFotoException.imagenInvalida("Formato no permitido — use JPG, PNG o WEBP.");
         }
         // Estados por nombre: no se importa el enum de dominio de otro módulo.
-        List<CategoriaResumen> categorias = categoriaService.listar().stream()
+        List<CategoriaResumen> todasLasCategorias = categoriaService.listar();
+        List<CategoriaResumen> categorias = todasLasCategorias.stream()
                 .filter(c -> "ACTIVA".equals(c.estado().name())).toList();
         List<UnidadMedidaResumen> unidades = unidadMedidaService.listar().stream()
                 .filter(u -> "ACTIVA".equals(u.estado().name())).toList();
@@ -87,11 +88,39 @@ public class ProductoAnalisisFotoServiceImpl implements ProductoAnalisisFotoServ
         List<MarcaResumen> marcas = marcaService.listar().stream()
                 .filter(m -> "ACTIVA".equals(m.estado().name())).toList();
 
+        Long categoriaId = ia.categoria() == null ? null : categoriaPorNombre.get(ia.categoria());
+        String categoriaNueva = null;
+        if (categoriaId == null && ia.categoriaNueva() != null) {
+            CategoriaResumen existente = buscarCategoriaIgual(todasLasCategorias, ia.categoriaNueva());
+            if (existente == null) {
+                categoriaNueva = ia.categoriaNueva();
+            } else if ("ACTIVA".equals(existente.estado().name())) {
+                // La IA "propuso" una que ya existe con otra escritura.
+                categoriaId = existente.id();
+            }
+            // Igual a una INACTIVA: ni se usa ni se propone (crearla daría
+            // nombre duplicado) — el usuario elige a mano.
+        }
+
         return new AnalisisFotoProducto(
                 ia.nombre(), ia.marca(), buscarMarca(marcas, ia.marca()), ia.presentacion(),
-                ia.categoria() == null ? null : categoriaPorNombre.get(ia.categoria()),
+                categoriaId, categoriaNueva,
                 ia.unidad() == null ? null : unidadPorNombre.get(ia.unidad()),
                 "ChatGPT");
+    }
+
+    /** Igualdad sin mayúsculas/acentos/espacios — sin prefijos: son nombres genéricos. */
+    static CategoriaResumen buscarCategoriaIgual(List<CategoriaResumen> categorias, String nombre) {
+        String buscada = normalizar(nombre);
+        if (buscada.isEmpty()) {
+            return null;
+        }
+        // Si hay una activa y una inactiva con el mismo nombre, gana la activa.
+        return categorias.stream()
+                .filter(c -> normalizar(c.nombre()).equals(buscada))
+                .min((a, b) -> Boolean.compare(
+                        !"ACTIVA".equals(a.estado().name()), !"ACTIVA".equals(b.estado().name())))
+                .orElse(null);
     }
 
     /**

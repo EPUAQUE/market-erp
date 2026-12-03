@@ -47,7 +47,12 @@ public class OpenAiAnalizadorFotoProducto implements AnalizadorFotoProducto {
             - marca: la marca comercial impresa en el empaque (ej. "Head & Shoulders"), no el \
             nombre de la empresa fabricante.
             - presentacion: contenido neto tal como aparece (ej. "70g", "650 ml"), o "".
-            - categoria: la opción de la lista que mejor corresponda, o "NINGUNA".
+            - categoria: la opción de la lista que mejor corresponda, o "NINGUNA". Prefiere \
+            siempre una de la lista si encaja razonablemente.
+            - categoriaNueva: solo si categoria es "NINGUNA", el nombre de una categoría GENERAL \
+            de abarrotes en español, en singular o plural natural y con mayúscula inicial \
+            (ej. "Cuidado personal", "Bebidas", "Snacks"), nunca el producto mismo ni la marca \
+            (no "Champú anticaspa" ni "Head & Shoulders"). Si categoria no es "NINGUNA", "".
             - unidad: la unidad de venta de la lista; un producto empacado se vende normalmente \
             por unidad. Si ninguna aplica, "NINGUNA".""";
 
@@ -107,8 +112,10 @@ public class OpenAiAnalizadorFotoProducto implements AnalizadorFotoProducto {
                         "marca", Map.of("type", "string"),
                         "presentacion", Map.of("type", "string"),
                         "categoria", Map.of("type", "string", "enum", conNinguna(categorias)),
+                        "categoriaNueva", Map.of("type", "string"),
                         "unidad", Map.of("type", "string", "enum", conNinguna(unidades))),
-                "required", List.of("nombre", "marca", "presentacion", "categoria", "unidad"),
+                // strict: true exige que TODAS las propiedades estén en required.
+                "required", List.of("nombre", "marca", "presentacion", "categoria", "categoriaNueva", "unidad"),
                 "additionalProperties", false);
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("model", modelo);
@@ -157,9 +164,13 @@ public class OpenAiAnalizadorFotoProducto implements AnalizadorFotoProducto {
 
     Optional<ProductoIdentificado> parsear(String json) {
         Map<?, ?> datos = objectMapper.readValue(json, Map.class);
+        String categoria = opcion(datos, "categoria");
         return Optional.of(new ProductoIdentificado(
                 texto(datos, "nombre"), texto(datos, "marca"), texto(datos, "presentacion"),
-                opcion(datos, "categoria"), opcion(datos, "unidad")));
+                categoria,
+                // Si eligió una de la lista, una propuesta nueva sobra (y confundiría).
+                categoria == null ? texto(datos, "categoriaNueva") : null,
+                opcion(datos, "unidad")));
     }
 
     private static String texto(Map<?, ?> datos, String clave) {

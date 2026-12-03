@@ -204,5 +204,31 @@ void main() {
     expect(a.unidadMedidaId, isNull);
     expect(a.nombreConPresentacion, 'Champú anti comezón 650 ml');
     expect(a.fuente, 'ChatGPT');
+    expect(a.categoriaNueva, isNull);
+  });
+
+  test('AnalisisFoto trae la categoría nueva propuesta por la IA', () {
+    final a = AnalisisFoto.fromJson({
+      'nombre': 'Jugo de naranja',
+      'categoriaId': null,
+      'categoriaNueva': 'Bebidas',
+    });
+    expect(a.categoriaId, isNull);
+    expect(a.categoriaNueva, 'Bebidas');
+  });
+
+  group('mismoNombreCatalogo', () {
+    test('ignora mayúsculas, acentos, espacios y signos', () {
+      expect(
+        mismoNombreCatalogo('Cuidado Personal', 'cuidado-personal'),
+        isTrue,
+      );
+      expect(mismoNombreCatalogo('Lácteos', 'LACTEOS'), isTrue);
+    });
+
+    test('no acepta prefijos ni vacíos', () {
+      expect(mismoNombreCatalogo('Bebidas', 'Bebidas alcohólicas'), isFalse);
+      expect(mismoNombreCatalogo('  ', ''), isFalse);
+    });
   });
 }

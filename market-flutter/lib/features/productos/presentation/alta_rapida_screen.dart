@@ -18,6 +18,7 @@ import '../application/alta_rapida_provider.dart';
 import '../application/catalogo_provider.dart';
 import '../application/categorias_provider.dart';
 import '../data/alta_rapida.dart';
+import '../data/alta_rapida_api.dart';
 import '../data/categoria.dart';
 import '../data/lector_texto_foto.dart';
 import '../data/texto_detectado.dart';
@@ -96,6 +97,13 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   /// Líneas que el OCR encontró en la foto, de letra más grande a más chica.
   List<String> _textoDetectado = const [];
   String? _marcaSugeridaSinCoincidencia;
+
+  /// Marca/categoría que la IA propuso y no existen: quedan elegidas como
+  /// "Nueva: …" y se crean recién al GUARDAR — una foto descartada o un
+  /// producto que no se guarda no deja catálogo basura. Solo se llenan si la
+  /// sesión puede crear (`MARCAS_CREAR`/`CATEGORIAS_CREAR`).
+  String? _marcaPorCrear;
+  String? _categoriaPorCrear;
 
   /// El backend rechaza imágenes de más de 2 MB (`app.storage.productos-imagenes-max-bytes`).
   static const _maxBytesFoto = 2 * 1024 * 1024;
@@ -350,6 +358,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _avisoIa = null;
     _leyendoTexto = false;
     _marcaSugeridaSinCoincidencia = null;
+    _marcaPorCrear = null;
+    _categoriaPorCrear = null;
 
     final marcaSugerida = sugerencia?.marca;
     if (marcaSugerida == null) return;
@@ -478,9 +488,12 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           if (existente != null) {
             _marcaId = existente.id;
             _marcaSugeridaSinCoincidencia = null;
+            _marcaPorCrear = null;
           } else {
             // Reusa el aviso "Marca sugerida… (no existe) [Crear marca]".
+            // La elección manual reemplaza una marca nueva propuesta por la IA.
             _marcaSugeridaSinCoincidencia = limpio;
+            _marcaPorCrear = null;
           }
         });
     }
@@ -547,7 +560,9 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       error = 'Escribe el nombre del producto.';
     } else if (codigoInterno.isEmpty) {
       error = 'El código interno es obligatorio.';
-    } else if (_categoriaId == null || _marcaId == null || _unidadId == null) {
+    } else if ((_categoriaId == null && _categoriaPorCrear == null) ||
+        (_marcaId == null && _marcaPorCrear == null) ||
+        _unidadId == null) {
       error = 'Elige categoría, marca y unidad de medida.';
     } else if (textoPrecio.isNotEmpty &&
         (precio == null || precio < Decimal.zero)) {
@@ -570,18 +585,23 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     });
     try {
       final api = ref.read(altaRapidaApiProvider);
+      // Primero la categoría/marca que propuso la IA (si hay). Quedan
+      // elegidas en el estado: si luego falla crear el producto, reintentar
+      // no las duplica.
+      final categoriaId = await _asegurarCategoria(api);
+      final marca = await _asegurarMarca(api);
       final productoId = await api.crear(
         codigoInterno: codigoInterno,
         codigoBarras: _codigoActual,
         nombre: nombre,
-        categoriaId: _categoriaId!,
-        marcaId: _marcaId!,
+        categoriaId: categoriaId,
+        marcaId: marca.id,
         unidadMedidaId: _unidadId!,
         tiendaId: tiendaId,
         precioVenta: precio,
         imagenUrl: _fotoBytes == null ? _imagenUrl : null,
         descripcionCorta: descripcionCortaSugerida(
-          marca: _nombreMarcaElegida(),
+          marca: marca.nombre,
           presentacion: _consulta?.sugerencia?.cantidad,
         ),
       );
@@ -656,6 +676,64 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     final detalle = e.detalle;
     if (!diagnosticable || detalle == null) return e.message;
     return '${e.message}\nDetalle: $detalle';
+  }
+
+  /// Crea la categoría propuesta por la IA (si hay) y la deja elegida. Si ya
+  /// existe con ese nombre (409: la creó alguien más mientras tanto), reusa
+  /// la existente en vez de fallar.
+  Future<int> _asegurarCategoria(AltaRapidaApi api) async {
+    final nombre = _categoriaPorCrear;
+    if (nombre == null) return _categoriaId!;
+    int id;
+    try {
+      id = await api.crearCategoria(nombre);
+    } on ApiException catch (e) {
+      if (e.status != 409) rethrow;
+      ref.invalidate(categoriasProvider);
+      final existentes = await ref.read(categoriasProvider.future);
+      final igual = existentes
+          .where((c) => mismoNombreCatalogo(c.nombre, nombre))
+          .firstOrNull;
+      if (igual == null) rethrow;
+      id = igual.id;
+    }
+    ref.invalidate(categoriasProvider);
+    if (mounted) {
+      setState(() {
+        _categoriaId = id;
+        _categoriaPorCrear = null;
+      });
+    }
+    return id;
+  }
+
+  /// Igual que [_asegurarCategoria], para la marca. Devuelve también el
+  /// nombre (para la descripción corta): la lista de marcas recién
+  /// invalidada todavía no lo trae.
+  Future<({int id, String? nombre})> _asegurarMarca(AltaRapidaApi api) async {
+    final nombre = _marcaPorCrear;
+    if (nombre == null) return (id: _marcaId!, nombre: _nombreMarcaElegida());
+    OpcionCatalogo marca;
+    try {
+      marca = await api.crearMarca(nombre);
+    } on ApiException catch (e) {
+      if (e.status != 409) rethrow;
+      ref.invalidate(marcasActivasProvider);
+      final existentes = await ref.read(marcasActivasProvider.future);
+      final igual = existentes
+          .where((m) => mismoNombreCatalogo(m.nombre, nombre))
+          .firstOrNull;
+      if (igual == null) rethrow;
+      marca = igual;
+    }
+    ref.invalidate(marcasActivasProvider);
+    if (mounted) {
+      setState(() {
+        _marcaId = marca.id;
+        _marcaPorCrear = null;
+      });
+    }
+    return (id: marca.id, nombre: marca.nombre);
   }
 
   String? _nombreMarcaElegida() {
@@ -819,6 +897,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       ref.invalidate(categoriasProvider);
       setState(() {
         _categoriaId = id;
+        _categoriaPorCrear = null;
         _error = null;
       });
     });
@@ -838,6 +917,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       setState(() {
         _marcaId = marca.id;
         _marcaSugeridaSinCoincidencia = null;
+        _marcaPorCrear = null;
         _error = null;
       });
     });
@@ -1260,20 +1340,40 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       if (!mounted) return;
       final nombre = r.nombreConPresentacion;
       if (nombre != null) _nombreCtrl.text = nombre;
+      final sesion = ref.read(authNotifierProvider).value;
+      final puedeCrearMarca = sesion?.can('MARCAS_CREAR') ?? false;
+      final puedeCrearCategoria = sesion?.can('CATEGORIAS_CREAR') ?? false;
+      final categoriaNueva = r.categoriaNueva;
       setState(() {
         _analizandoIa = false;
         if (r.marcaId != null) {
           _marcaId = r.marcaId;
           _marcaSugeridaSinCoincidencia = null;
+          _marcaPorCrear = null;
         } else if (r.marca != null) {
-          // Reusa el aviso "Marca sugerida… (no existe) [Crear marca]".
-          _marcaSugeridaSinCoincidencia = r.marca;
+          if (puedeCrearMarca) {
+            // Queda elegida como "Nueva: …"; se crea al guardar. Se suelta
+            // la marca "pegajosa" del producto anterior.
+            _marcaId = null;
+            _marcaPorCrear = r.marca;
+            _marcaSugeridaSinCoincidencia = null;
+          } else {
+            // Sin permiso: solo el aviso "Marca sugerida… (no existe)".
+            _marcaSugeridaSinCoincidencia = r.marca;
+          }
         }
-        if (r.categoriaId != null) _categoriaId = r.categoriaId;
+        if (r.categoriaId != null) {
+          _categoriaId = r.categoriaId;
+          _categoriaPorCrear = null;
+        } else if (categoriaNueva != null && puedeCrearCategoria) {
+          _categoriaId = null;
+          _categoriaPorCrear = categoriaNueva;
+        }
         if (r.unidadMedidaId != null) _unidadId = r.unidadMedidaId;
         _avisoIa =
             'Datos sugeridos por ${r.fuente ?? 'la IA'} — revísalos antes '
-            'de guardar.';
+            'de guardar.'
+            '${categoriaNueva != null && !puedeCrearCategoria ? ' Categoría sugerida: "$categoriaNueva" (no existe; elige una o pide que la creen).' : ''}';
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -1491,9 +1591,18 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         valor: _categoriaId,
         id: (c) => c.id,
         nombre: (c) => c.nombre,
-        alCambiar: (v) => setState(() => _categoriaId = v),
+        alCambiar: (v) => setState(() {
+          _categoriaId = v;
+          _categoriaPorCrear = null;
+        }),
         alCrear: puedeCrearCategoria ? _crearCategoria : null,
       ),
+      if (_categoriaPorCrear != null)
+        _avisoPorCrear(
+          colors,
+          'Nueva categoría: "$_categoriaPorCrear" — se creará al guardar.',
+          () => setState(() => _categoriaPorCrear = null),
+        ),
       const SizedBox(height: 12),
       _selector<OpcionCatalogo>(
         etiqueta: 'Marca *',
@@ -1501,9 +1610,18 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         valor: _marcaId,
         id: (m) => m.id,
         nombre: (m) => m.nombre,
-        alCambiar: (v) => setState(() => _marcaId = v),
+        alCambiar: (v) => setState(() {
+          _marcaId = v;
+          _marcaPorCrear = null;
+        }),
         alCrear: puedeCrearMarca ? _crearMarca : null,
       ),
+      if (_marcaPorCrear != null)
+        _avisoPorCrear(
+          colors,
+          'Nueva marca: "$_marcaPorCrear" — se creará al guardar.',
+          () => setState(() => _marcaPorCrear = null),
+        ),
       if (_marcaSugeridaSinCoincidencia != null)
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -1624,6 +1742,27 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         ],
       ),
     ];
+  }
+
+  /// Línea bajo el selector para una marca/categoría que la IA propuso y se
+  /// creará al guardar; "Quitar" la descarta para elegir una existente.
+  Widget _avisoPorCrear(AppColors colors, String texto, VoidCallback quitar) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Icon(Icons.auto_awesome, size: 16, color: colors.success),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(texto, style: TextStyle(color: colors.success)),
+          ),
+          TextButton(
+            onPressed: _guardando ? null : quitar,
+            child: const Text('Quitar'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _selector<T>({

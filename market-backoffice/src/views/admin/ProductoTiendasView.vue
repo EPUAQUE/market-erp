@@ -9,6 +9,7 @@ import { productosService } from '@/services/productos.service'
 import { ApiClientError } from '@/services/http/ApiClient'
 import { formatCurrency } from '@/utils/money'
 import { resolverImagenUrl } from '@/utils/imagenUrl'
+import ImagenZoom from '@/components/common/ImagenZoom.vue'
 import EstadoBadge from '@/components/common/EstadoBadge.vue'
 import ModalDialog from '@/components/common/ModalDialog.vue'
 import ActionIcon from '@/components/common/ActionIcon.vue'
@@ -155,11 +156,11 @@ onMounted(async () => {
       <div v-if="productoLoading" class="text-sm text-mk-text/60">Cargando producto…</div>
       <p v-else-if="productoError" class="text-sm text-mk-danger" role="alert">{{ productoError }}</p>
       <div v-else-if="producto" class="mk-card mt-2 flex items-center gap-3 p-3">
-        <img
-          v-if="producto.imagenUrl"
-          :src="resolverImagenUrl(producto.imagenUrl)"
-          alt=""
-          class="h-12 w-12 rounded border border-mk-border object-cover"
+        <ImagenZoom
+          v-if="resolverImagenUrl(producto.imagenUrl)"
+          :src="resolverImagenUrl(producto.imagenUrl)!"
+          :titulo="producto.nombre"
+          img-class="h-12 w-12 rounded border border-mk-border object-cover"
         />
         <div>
           <p class="font-semibold">{{ producto.nombre }}</p>

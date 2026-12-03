@@ -7,6 +7,7 @@ import { categoriasService } from '@/services/categorias.service'
 import { marcasService } from '@/services/marcas.service'
 import { unidadesMedidaService } from '@/services/unidadesMedida.service'
 import { resolverImagenUrl } from '@/utils/imagenUrl'
+import ImagenZoom from '@/components/common/ImagenZoom.vue'
 import EstadoBadge from '@/components/common/EstadoBadge.vue'
 import ModalDialog from '@/components/common/ModalDialog.vue'
 import ActionIcon from '@/components/common/ActionIcon.vue'
@@ -420,11 +421,11 @@ onMounted(async () => {
           <div class="space-y-1">
             <label class="text-sm font-medium">Imagen</label>
             <div class="flex items-center gap-3">
-              <img
-                v-if="previewImagen || imagenActualUrl"
-                :src="previewImagen ?? resolverImagenUrl(imagenActualUrl)"
-                alt=""
-                class="h-14 w-14 rounded border border-mk-border object-cover"
+              <ImagenZoom
+                v-if="previewImagen || resolverImagenUrl(imagenActualUrl)"
+                :src="(previewImagen ?? resolverImagenUrl(imagenActualUrl))!"
+                :titulo="form.nombre"
+                img-class="h-14 w-14 rounded border border-mk-border object-cover"
               />
               <input
                 type="file"
@@ -539,11 +540,11 @@ onMounted(async () => {
           </tr>
           <tr v-for="producto in filtered" :key="producto.id" class="border-b border-mk-border last:border-0">
             <td class="px-4 py-2">
-              <img
-                v-if="producto.imagenUrl"
-                :src="resolverImagenUrl(producto.imagenUrl)"
-                alt=""
-                class="h-10 w-10 rounded border border-mk-border object-cover"
+              <ImagenZoom
+                v-if="resolverImagenUrl(producto.imagenUrl)"
+                :src="resolverImagenUrl(producto.imagenUrl)!"
+                :titulo="producto.nombre"
+                img-class="h-10 w-10 rounded border border-mk-border object-cover"
               />
               <span v-else class="text-mk-text/40">—</span>
             </td>

@@ -5,6 +5,7 @@ import '../../../productos/application/catalogo_provider.dart';
 import '../../../productos/data/producto_catalogo.dart';
 import '../../application/carrito_notifier.dart';
 import '../barcode_scanner_screen.dart';
+import '../../../../shared/widgets/visor_imagen.dart';
 import 'pos_colors.dart';
 
 /// Columna central: buscador (+ escáner de código de barras) y la grilla de
@@ -214,6 +215,15 @@ class ProductoCard extends ConsumerWidget {
         onTap: vendible
             ? () => ref.read(carritoProvider.notifier).agregarProducto(producto)
             : null,
+        // Tocar agrega al carrito (lo más rápido en caja); mantener
+        // presionado abre la foto en grande con zoom.
+        onLongPress: Environment.resolverImagenUrl(producto.imagenUrl) == null
+            ? null
+            : () => mostrarImagenAmpliada(
+                context,
+                url: Environment.resolverImagenUrl(producto.imagenUrl),
+                titulo: producto.nombre,
+              ),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(

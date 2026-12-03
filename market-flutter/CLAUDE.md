@@ -2082,6 +2082,15 @@ nombres de categorías/unidades. Modelo configurable (`OPENAI_MODEL`, default
 Elegido sobre "ChatGPT por número de código de barras": un LLM sin base de
 códigos inventa productos; con búsqueda web no supera a la web misma.
 
+### Zoom de imágenes — built 2026-12-03
+
+`shared/widgets/visor_imagen.dart` (`mostrarImagenAmpliada`, URL o bytes):
+pantalla completa negra con `InteractiveViewer` (1x-5x, pellizcar/arrastrar,
+doble toque alterna 2.5x). Alta rápida: tocar cualquier miniatura (lupa en la
+esquina) — incluye la foto propia aún no subida. POS: MANTENER PRESIONADA la
+tarjeta (tocar sigue agregando al carrito). Test de widget en
+`test/shared/widgets/visor_imagen_test.dart`. Sin click-test en dispositivo.
+
 ### IA: crear categoría y marca nuevas al guardar — built 2026-12-03
 
 Si ChatGPT lee una marca que no existe, o ninguna categoría propia encaja,

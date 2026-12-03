@@ -261,6 +261,15 @@ Vue bundle loads) to avoid a flash on reload.
 - No i18n — text is hardcoded Spanish directly in templates (no `src/i18n/`, no
   `vue-i18n` dependency, despite what an older pass of this doc used to say).
 
+## Zoom de imágenes de producto (added 2026-12-03)
+
+`src/components/common/ImagenZoom.vue`: miniatura con lupa que abre la imagen
+en grande (rueda = zoom hacia el cursor, clic alterna 2.5x, arrastrar con
+zoom, botones −/+/Restablecer, Esc o clic en el fondo cierra — a diferencia
+de ModalDialog, aquí no hay datos tecleados que perder). Matemática pura en
+`src/utils/zoomImagen.ts` (con spec). Usado en Productos (tabla y form),
+Configuración por tienda y Ventas. Sin verificación visual en navegador.
+
 ## Forms & maintenance screens
 
 This is the **normative spec** for every search/list/maintenance screen. Key points:

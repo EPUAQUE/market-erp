@@ -45,7 +45,7 @@ public class ProductoAnalisisFotoController {
         }
         AnalisisFotoProducto a = analisisFotoService.analizar(bytes, foto.getContentType());
         return ResponseEntity.ok(new AnalisisFotoResponse(
-                a.nombre(), a.marca(), a.marcaId(), a.presentacion(), a.categoriaId(), a.unidadMedidaId(),
-                a.fuente()));
+                a.nombre(), a.marca(), a.marcaId(), a.presentacion(), a.categoriaId(), a.categoriaNueva(),
+                a.unidadMedidaId(), a.fuente()));
     }
 }

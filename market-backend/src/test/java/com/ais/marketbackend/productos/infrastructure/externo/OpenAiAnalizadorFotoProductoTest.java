@@ -46,7 +46,8 @@ class OpenAiAnalizadorFotoProductoTest {
             cuerpoRecibido.set(new String(intercambio.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] cuerpo = respuestaCompletada("""
                     {"nombre":"Champú anticaspa anti comezón","marca":"Head & Shoulders",
-                     "presentacion":"650 ml","categoria":"Cuidado personal","unidad":"NINGUNA"}
+                     "presentacion":"650 ml","categoria":"Cuidado personal",
+                     "categoriaNueva":"Higiene","unidad":"NINGUNA"}
                     """).getBytes(StandardCharsets.UTF_8);
             intercambio.getResponseHeaders().add("Content-Type", "application/json");
             intercambio.sendResponseHeaders(200, cuerpo.length);
@@ -69,7 +70,8 @@ class OpenAiAnalizadorFotoProductoTest {
             assertThat(crudo).contains("\"type\":\"json_schema\"").contains("\"strict\":true")
                     .contains("\"input_image\"").contains("data:image/jpeg;base64,AQID")
                     .contains("[\"Snacks\",\"Cuidado personal\",\"NINGUNA\"]")
-                    .contains("[\"Unidad\",\"NINGUNA\"]");
+                    .contains("[\"Unidad\",\"NINGUNA\"]")
+                    .contains("\"categoriaNueva\"");
 
             assertThat(r).isPresent();
             assertThat(r.get().nombre()).isEqualTo("Champú anticaspa anti comezón");
@@ -77,9 +79,27 @@ class OpenAiAnalizadorFotoProductoTest {
             assertThat(r.get().presentacion()).isEqualTo("650 ml");
             assertThat(r.get().categoria()).isEqualTo("Cuidado personal");
             assertThat(r.get().unidad()).isNull(); // NINGUNA → null
+            // Eligió una de la lista: la propuesta nueva se descarta.
+            assertThat(r.get().categoriaNueva()).isNull();
         } finally {
             servidor.stop(0);
         }
+    }
+
+    @Test
+    void categoriaNingunaConservaLaPropuestaNueva() {
+        OpenAiAnalizadorFotoProducto ia = new OpenAiAnalizadorFotoProducto(
+                JSON, "sk-test", "m", "http://127.0.0.1:1", Duration.ofMillis(300));
+
+        Optional<ProductoIdentificado> r = ia.parsear("""
+                {"nombre":"Champú","marca":"Head & Shoulders","presentacion":"",
+                 "categoria":"NINGUNA","categoriaNueva":" Cuidado personal ","unidad":"Unidad"}
+                """);
+
+        assertThat(r).isPresent();
+        assertThat(r.get().categoria()).isNull();
+        assertThat(r.get().categoriaNueva()).isEqualTo("Cuidado personal");
+        assertThat(r.get().presentacion()).isNull();
     }
 
     @Test

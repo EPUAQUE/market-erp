@@ -23,8 +23,11 @@ public interface AnalizadorFotoProducto {
     /**
      * Datos tal como los devolvió la IA. {@code categoria}/{@code unidad} son
      * uno de los nombres recibidos o {@code null} si ninguno aplica.
+     * {@code categoriaNueva} es una categoría general propuesta por la IA
+     * cuando ninguna de la lista aplica ({@code null} si sí eligió una).
      */
     record ProductoIdentificado(
-            String nombre, String marca, String presentacion, String categoria, String unidad) {
+            String nombre, String marca, String presentacion, String categoria, String categoriaNueva,
+            String unidad) {
     }
 }

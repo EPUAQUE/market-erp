@@ -174,6 +174,8 @@ String? descripcionCortaSugerida({String? marca, String? presentacion}) {
 /// Sugerencia de la IA (ChatGPT) a partir de la foto del empaque — ver
 /// `POST /productos/alta-rapida/analizar-foto`. Los ids ya vienen resueltos
 /// contra el catálogo propio; `marca` trae el texto leído aunque no exista.
+/// `categoriaNueva` solo viene si ninguna categoría propia encaja (nombre
+/// general propuesto por la IA, para crearla al guardar).
 class AnalisisFoto {
   const AnalisisFoto({
     this.nombre,
@@ -181,6 +183,7 @@ class AnalisisFoto {
     this.marcaId,
     this.presentacion,
     this.categoriaId,
+    this.categoriaNueva,
     this.unidadMedidaId,
     this.fuente,
   });
@@ -192,6 +195,7 @@ class AnalisisFoto {
       marcaId: json['marcaId'] as int?,
       presentacion: json['presentacion'] as String?,
       categoriaId: json['categoriaId'] as int?,
+      categoriaNueva: json['categoriaNueva'] as String?,
       unidadMedidaId: json['unidadMedidaId'] as int?,
       fuente: json['fuente'] as String?,
     );
@@ -202,6 +206,7 @@ class AnalisisFoto {
   final int? marcaId;
   final String? presentacion;
   final int? categoriaId;
+  final String? categoriaNueva;
   final int? unidadMedidaId;
   final String? fuente;
 
@@ -279,6 +284,14 @@ Decimal? precioMasComun(List<PrecioTiendaGrupo> precios) {
     if (conteo[p.precioVenta]! > conteo[mejor]!) mejor = p.precioVenta;
   }
   return mejor;
+}
+
+/// Mismo nombre de catálogo ignorando mayúsculas, acentos, espacios y signos
+/// ("Cuidado Personal" == "cuidado-personal"). Sin prefijos, a diferencia de
+/// [buscarOpcionPorNombre].
+bool mismoNombreCatalogo(String a, String b) {
+  final na = _normalizar(a);
+  return na.isNotEmpty && na == _normalizar(b);
 }
 
 String _normalizar(String texto) {

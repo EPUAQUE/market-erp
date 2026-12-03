@@ -2082,6 +2082,22 @@ nombres de categorías/unidades. Modelo configurable (`OPENAI_MODEL`, default
 Elegido sobre "ChatGPT por número de código de barras": un LLM sin base de
 códigos inventa productos; con búsqueda web no supera a la web misma.
 
+### IA: crear categoría y marca nuevas al guardar — built 2026-12-03
+
+Si ChatGPT lee una marca que no existe, o ninguna categoría propia encaja,
+quedan elegidas como "Nueva: … — se creará al guardar" (con "Quitar") y se
+crean recién en `_guardar`, antes de `api.crear` — nunca al analizar, para
+que una foto descartada no deje catálogo basura. Backend: el esquema strict
+pide `categoriaNueva` (categoría GENERAL, solo si `categoria` es NINGUNA);
+`ProductoAnalisisFotoServiceImpl` la compara sin mayúsculas/acentos contra
+las existentes (activa → se usa su id; inactiva → no se propone, crearla
+daría 409). Solo con `MARCAS_CREAR`/`CATEGORIAS_CREAR`; sin permiso queda
+el aviso de sugerencia. Un 409 al crear (otro la creó mientras tanto) reusa
+la existente (`mismoNombreCatalogo`). Si falla el producto después, la
+categoría/marca ya creada queda elegida: reintentar no duplica. Solo
+aplica a lo que propone la IA; Open Food Facts/OCR siguen con "Crear marca".
+Sin click-test en dispositivo.
+
 ### Sumar unidades a un producto existente — built 2026-11-28
 
 En el alta rápida, un producto ya asignado a la tienda muestra la existencia

@@ -60,7 +60,8 @@ class ProductoAnalisisFotoServiceImplTest {
         when(analizador.analizar(eq(FOTO), eq("image/jpeg"), eq(List.of("Snacks", "Cuidado personal")),
                 eq(List.of("Unidad"))))
                 .thenReturn(Optional.of(new ProductoIdentificado(
-                        "Champú anti comezón", "HEAD & SHOULDERS", "650 ml", "Cuidado personal", "Unidad")));
+                        "Champú anti comezón", "HEAD & SHOULDERS", "650 ml", "Cuidado personal", null,
+                        "Unidad")));
 
         AnalisisFotoProducto r = servicio.analizar(FOTO, "image/jpeg");
 
@@ -75,13 +76,50 @@ class ProductoAnalisisFotoServiceImplTest {
     @Test
     void marcaQueNoExisteSeDevuelveComoTextoSinId() {
         when(analizador.analizar(any(), anyString(), any(), any()))
-                .thenReturn(Optional.of(new ProductoIdentificado("Galletas", "Marilan", null, null, null)));
+                .thenReturn(Optional.of(new ProductoIdentificado("Galletas", "Marilan", null, null, null, null)));
 
         AnalisisFotoProducto r = servicio.analizar(FOTO, "image/png");
 
         assertThat(r.marca()).isEqualTo("Marilan");
         assertThat(r.marcaId()).isNull();
         assertThat(r.categoriaId()).isNull();
+        assertThat(r.categoriaNueva()).isNull();
+    }
+
+    @Test
+    void categoriaNuevaQueNoExisteSeDevuelveParaCrearla() {
+        when(analizador.analizar(any(), anyString(), any(), any()))
+                .thenReturn(Optional.of(new ProductoIdentificado(
+                        "Jugo de naranja", "Del Valle", "1 L", null, "Bebidas", "Unidad")));
+
+        AnalisisFotoProducto r = servicio.analizar(FOTO, "image/jpeg");
+
+        assertThat(r.categoriaId()).isNull();
+        assertThat(r.categoriaNueva()).isEqualTo("Bebidas");
+    }
+
+    @Test
+    void categoriaNuevaIgualAUnaActivaUsaLaExistente() {
+        when(analizador.analizar(any(), anyString(), any(), any()))
+                .thenReturn(Optional.of(new ProductoIdentificado(
+                        "Papalinas", null, null, null, "SNACKS", null)));
+
+        AnalisisFotoProducto r = servicio.analizar(FOTO, "image/jpeg");
+
+        assertThat(r.categoriaId()).isEqualTo(1L);
+        assertThat(r.categoriaNueva()).isNull();
+    }
+
+    @Test
+    void categoriaNuevaIgualAUnaInactivaNoSeUsaNiSePropone() {
+        when(analizador.analizar(any(), anyString(), any(), any()))
+                .thenReturn(Optional.of(new ProductoIdentificado(
+                        "Algo", null, null, null, "vieja", null)));
+
+        AnalisisFotoProducto r = servicio.analizar(FOTO, "image/jpeg");
+
+        assertThat(r.categoriaId()).isNull();
+        assertThat(r.categoriaNueva()).isNull();
     }
 
     @Test
@@ -105,7 +143,7 @@ class ProductoAnalisisFotoServiceImplTest {
                 .isInstanceOf(AnalisisFotoException.class).hasMessageContaining("No se pudo identificar");
 
         when(analizador.analizar(any(), anyString(), any(), any()))
-                .thenReturn(Optional.of(new ProductoIdentificado(null, null, null, null, null)));
+                .thenReturn(Optional.of(new ProductoIdentificado(null, null, null, null, null, null)));
         assertThatThrownBy(() -> servicio.analizar(FOTO, "image/jpeg"))
                 .isInstanceOf(AnalisisFotoException.class);
     }

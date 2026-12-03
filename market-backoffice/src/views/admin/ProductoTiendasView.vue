@@ -143,6 +143,13 @@ async function onSubmit() {
 onMounted(async () => {
   await Promise.all([cargar(), cargarProducto(), tiendasService.listar().then((r) => (tiendas.value = r))])
 })
+
+/** URLs de toda la galería del producto, para navegar con flechas en el visor. */
+async function cargarGaleria() {
+  if (!producto.value) return []
+  const imagenes = await productosService.listarImagenes(producto.value.id)
+  return imagenes.map((i) => resolverImagenUrl(i.url)).filter((u): u is string => !!u)
+}
 </script>
 
 <template>
@@ -160,6 +167,7 @@ onMounted(async () => {
           v-if="resolverImagenUrl(producto.imagenUrl)"
           :src="resolverImagenUrl(producto.imagenUrl)!"
           :titulo="producto.nombre"
+          :cargar-galeria="cargarGaleria"
           img-class="h-12 w-12 rounded border border-mk-border object-cover"
         />
         <div>

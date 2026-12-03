@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -53,5 +54,42 @@ void main() {
     await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsNothing);
+  });
+
+  testWidgets('galería: carga las demás fotos y se desliza entre ellas', (
+    tester,
+  ) async {
+    final completa = Completer<List<FotoVisor>>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => mostrarGaleria(
+              context,
+              fotos: [FotoVisor.bytes(_png)],
+              cargarGaleria: completa.future,
+            ),
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    // Una sola foto: sin contador.
+    expect(find.text('1 / 3'), findsNothing);
+
+    completa.complete([
+      FotoVisor.bytes(_png),
+      FotoVisor.bytes(_png),
+      FotoVisor.bytes(_png),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 3'), findsOneWidget);
   });
 }

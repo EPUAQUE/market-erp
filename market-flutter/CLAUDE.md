@@ -2082,6 +2082,23 @@ nombres de categorías/unidades. Modelo configurable (`OPENAI_MODEL`, default
 Elegido sobre "ChatGPT por número de código de barras": un LLM sin base de
 códigos inventa productos; con búsqueda web no supera a la web misma.
 
+### Varias fotos por producto — built 2026-12-03
+
+Backend: la principal sigue en `producto.imagen_url` (POS, catálogo offline
+Isar, importación: sin cambios); las adicionales en `producto_imagen`
+(`productos/004-producto-imagen.xml`), máx. 6 en total.
+`/productos/{id}/imagenes`: GET (`PRODUCTOS_VER`), POST multipart, DELETE
+`/{imagenId}` y `/principal` (promueve la primera adicional), POST
+`/{imagenId}/principal` (intercambia) — `PRODUCTOS_EDITAR`; todas devuelven
+la galería completa, principal primero (`id: null`). Borrar elimina el
+archivo del disco (solo URLs propias). App: `ImagenesProductoApi`,
+`ApiClient.delete`; `mostrarGaleria` (PageView, deslizar bloqueado con
+zoom, contador) con `cargarGaleria`: abre con la principal y trae las demás
+si hay red. POS: mantener presionado. Alta rápida: producto nuevo junta
+"Otra foto" (bytes, se suben al guardar tras la principal; fallo = aviso);
+producto existente con foto: "Agregar otra foto" al instante. Las
+adicionales NO van a ChatGPT. Sin click-test en dispositivo.
+
 ### Zoom de imágenes — built 2026-12-03
 
 `shared/widgets/visor_imagen.dart` (`mostrarImagenAmpliada`, URL o bytes):

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Pedido del cliente: más de una foto por producto, para que quien vende
+         lo reconozca mejor. La imagen PRINCIPAL sigue en producto.imagen_url (la
+         usan el POS, el catálogo offline de Flutter, la importación y el alta
+         rápida — no se toca); esta tabla guarda solo las ADICIONALES, en orden.
+         Sin backfill: ningún producto tiene adicionales todavía. ON DELETE
+         CASCADE por consistencia, aunque hoy los productos no se borran (solo se
+         desactivan). -->
+    <changeSet id="productos-004-producto-imagen" author="market-backend">
+        <createTable tableName="producto_imagen">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="producto_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_producto_imagen_producto"
+                             referencedTableName="producto"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="url" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="orden" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fecha_creacion" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="producto_imagen" indexName="idx_producto_imagen_producto">
+            <column name="producto_id"/>
+            <column name="orden"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="producto_imagen"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

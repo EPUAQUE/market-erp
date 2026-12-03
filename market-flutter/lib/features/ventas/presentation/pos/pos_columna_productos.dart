@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/environment.dart';
 import '../../../productos/application/catalogo_provider.dart';
+import '../../../productos/application/imagenes_producto_provider.dart';
 import '../../../productos/data/producto_catalogo.dart';
 import '../../application/carrito_notifier.dart';
 import '../barcode_scanner_screen.dart';
@@ -219,10 +220,17 @@ class ProductoCard extends ConsumerWidget {
         // presionado abre la foto en grande con zoom.
         onLongPress: Environment.resolverImagenUrl(producto.imagenUrl) == null
             ? null
-            : () => mostrarImagenAmpliada(
+            // Abre al instante con la foto principal (ya en caché) y carga
+            // las demás de la galería si hay red.
+            : () => mostrarGaleria(
                 context,
-                url: Environment.resolverImagenUrl(producto.imagenUrl),
+                fotos: [
+                  FotoVisor.url(
+                    Environment.resolverImagenUrl(producto.imagenUrl)!,
+                  ),
+                ],
                 titulo: producto.nombre,
+                cargarGaleria: cargarGaleriaProducto(ref, producto.productoId),
               ),
         child: Container(
           padding: const EdgeInsets.all(10),

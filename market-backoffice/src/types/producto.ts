@@ -12,6 +12,19 @@ export interface Producto {
   activo: boolean
 }
 
+/**
+ * Foto de la galería del producto. La principal (= `Producto.imagenUrl`) va
+ * primero con `principal: true` e `id: null`; las adicionales traen su id.
+ */
+export interface ImagenProducto {
+  id: number | null
+  url: string
+  principal: boolean
+}
+
+/** Máximo de fotos por producto, principal incluida (igual que el backend). */
+export const MAX_FOTOS_POR_PRODUCTO = 6
+
 export interface ImportacionProductosFilaError {
   fila: number
   codigoInterno: string

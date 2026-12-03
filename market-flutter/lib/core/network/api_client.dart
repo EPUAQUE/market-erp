@@ -198,4 +198,20 @@ class ApiClient {
       throw ApiException.fromDioException(error);
     }
   }
+
+  Future<T> delete<T>(
+    String path, {
+    required T Function(dynamic data) parser,
+    bool requiresAuth = true,
+  }) async {
+    try {
+      final response = await dio.delete<dynamic>(
+        path,
+        options: Options(extra: {'requiresAuth': requiresAuth}),
+      );
+      return parser(response.data);
+    } on DioException catch (error) {
+      throw ApiException.fromDioException(error);
+    }
+  }
 }

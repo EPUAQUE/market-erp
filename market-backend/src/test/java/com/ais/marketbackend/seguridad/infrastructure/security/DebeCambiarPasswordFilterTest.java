@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.FilterChain;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -40,6 +41,19 @@ class DebeCambiarPasswordFilterTest {
         assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
         assertThat(response.getContentAsString()).contains("DEBE_CAMBIAR_PASSWORD");
         verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void escribeElErrorEnUtf8ParaQueLosAcentosSeanLegibles() throws Exception {
+        autenticarComo("ana", true);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/ventas");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, mock(FilterChain.class));
+
+        assertThat(response.getCharacterEncoding()).isEqualToIgnoringCase("UTF-8");
+        assertThat(new String(response.getContentAsByteArray(), StandardCharsets.UTF_8))
+                .contains("contraseña");
     }
 
     @Test

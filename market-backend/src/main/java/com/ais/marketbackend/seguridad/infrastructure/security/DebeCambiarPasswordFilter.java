@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -54,6 +55,10 @@ public class DebeCambiarPasswordFilter extends OncePerRequestFilter {
     private void escribirError(HttpServletResponse response, String path) throws IOException {
         response.setStatus(HttpStatus.FORBIDDEN.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        // Sin esto Tomcat usa ISO-8859-1 al escribir con getWriter() y los acentos
+        // ("inválidas", "contraseña") llegan como bytes que no son UTF-8: el cliente
+        // (Dio en Flutter) no puede leer el cuerpo y nunca ve el 401 para refrescar.
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("Pragma", "no-cache");
         ApiErrorResponse body = ApiErrorResponse.of(

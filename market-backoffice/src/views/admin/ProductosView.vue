@@ -8,6 +8,8 @@ import { marcasService } from '@/services/marcas.service'
 import { unidadesMedidaService } from '@/services/unidadesMedida.service'
 import { resolverImagenUrl } from '@/utils/imagenUrl'
 import ImagenZoom from '@/components/common/ImagenZoom.vue'
+import GaleriaProducto from '@/components/productos/GaleriaProducto.vue'
+import { productosService } from '@/services/productos.service'
 import EstadoBadge from '@/components/common/EstadoBadge.vue'
 import ModalDialog from '@/components/common/ModalDialog.vue'
 import ActionIcon from '@/components/common/ActionIcon.vue'
@@ -140,6 +142,20 @@ function resetImagenForm() {
   if (previewImagen.value) URL.revokeObjectURL(previewImagen.value)
   archivoImagen.value = null
   previewImagen.value = null
+}
+
+/** El administrador de fotos ya aplicó el cambio en el backend: se refleja aquí
+ * (para que el PUT reenvíe la principal correcta) y en la fila de la tabla. */
+function onGaleriaCambio(principalUrl: string | null) {
+  imagenActualUrl.value = principalUrl
+  const fila = items.value.find((p) => p.id === editingId.value)
+  if (fila) fila.imagenUrl = principalUrl
+}
+
+/** URLs resueltas de toda la galería, para navegar con flechas en el visor. */
+async function cargarGaleria(productoId: number) {
+  const imagenes = await productosService.listarImagenes(productoId)
+  return imagenes.map((i) => resolverImagenUrl(i.url)).filter((u): u is string => !!u)
 }
 
 const modalTitle = computed(() => (editingId.value !== null ? 'Editar producto' : 'Nuevo producto'))
@@ -418,7 +434,15 @@ onMounted(async () => {
               </option>
             </select>
           </div>
-          <div class="space-y-1">
+          <GaleriaProducto
+            v-if="editingId !== null"
+            :key="editingId"
+            :producto-id="editingId"
+            :titulo="form.nombre"
+            :puede-editar="permissions.can('PRODUCTOS_EDITAR')"
+            @cambio="onGaleriaCambio"
+          />
+          <div v-else class="space-y-1">
             <label class="text-sm font-medium">Imagen</label>
             <div class="flex items-center gap-3">
               <ImagenZoom
@@ -434,7 +458,9 @@ onMounted(async () => {
                 @change="onArchivoImagenSeleccionado"
               />
             </div>
-            <p class="text-xs text-mk-text/60">JPG, PNG o WEBP — máximo 5MB.</p>
+            <p class="text-xs text-mk-text/60">
+              JPG, PNG o WEBP — máximo 2MB. Podrás agregar más fotos (hasta 6) al editar el producto.
+            </p>
           </div>
         </div>
         <p v-if="saveError" class="text-sm text-mk-danger" role="alert">{{ saveError }}</p>
@@ -544,6 +570,7 @@ onMounted(async () => {
                 v-if="resolverImagenUrl(producto.imagenUrl)"
                 :src="resolverImagenUrl(producto.imagenUrl)!"
                 :titulo="producto.nombre"
+                :cargar-galeria="() => cargarGaleria(producto.id)"
                 img-class="h-10 w-10 rounded border border-mk-border object-cover"
               />
               <span v-else class="text-mk-text/40">—</span>

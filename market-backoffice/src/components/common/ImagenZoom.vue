@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { SIN_ZOOM, zoomHaciaPunto, type EstadoZoom } from '@/utils/zoomImagen'
 
 /**
@@ -8,6 +8,9 @@ import { SIN_ZOOM, zoomHaciaPunto, type EstadoZoom } from '@/utils/zoomImagen'
  * original, arrastrar para moverla con zoom, botones +/−/restablecer y Esc o
  * clic fuera de la imagen para cerrar. A diferencia de ModalDialog, cerrar
  * con el fondo o Esc es seguro aquí: no hay datos tecleados que perder.
+ *
+ * Galería: con `cargarGaleria`, abre al instante con `src` y luego trae las
+ * demás fotos del producto; se navega con las flechas (botones o teclado).
  */
 const props = withDefaults(
   defineProps<{
@@ -16,8 +19,10 @@ const props = withDefaults(
     imgClass?: string
     titulo?: string
     alt?: string
+    /** URLs (ya resueltas) de toda la galería; si falla, se queda con `src`. */
+    cargarGaleria?: () => Promise<string[]>
   }>(),
-  { imgClass: '', titulo: '', alt: '' },
+  { imgClass: '', titulo: '', alt: '', cargarGaleria: undefined },
 )
 
 const ZOOM_CLIC = 2.5
@@ -27,11 +32,33 @@ const UMBRAL_ARRASTRE_PX = 4
 const abierto = ref(false)
 const zoom = ref<EstadoZoom>({ ...SIN_ZOOM })
 const escenario = ref<HTMLElement | null>(null)
+const fotos = ref<string[]>([])
+const indice = ref(0)
+const fotoActual = computed(() => fotos.value[indice.value] ?? props.src)
 let arrastre: { inicioX: number; inicioY: number; x: number; y: number; movido: boolean } | null = null
 
 function abrir() {
   zoom.value = { ...SIN_ZOOM }
+  fotos.value = [props.src]
+  indice.value = 0
   abierto.value = true
+  props
+    .cargarGaleria?.()
+    .then((galeria) => {
+      if (!abierto.value || galeria.length === 0) return
+      fotos.value = galeria
+      indice.value = Math.max(0, galeria.indexOf(props.src))
+    })
+    .catch(() => {
+      // Sin galería (error de red, sin permiso): se queda con la principal.
+    })
+}
+
+function irA(delta: number) {
+  const total = fotos.value.length
+  if (total < 2) return
+  indice.value = (indice.value + delta + total) % total
+  zoom.value = { ...SIN_ZOOM }
 }
 
 function cerrar() {
@@ -91,6 +118,8 @@ function cancelarArrastre() {
 
 function alTeclear(evento: KeyboardEvent) {
   if (evento.key === 'Escape') cerrar()
+  else if (evento.key === 'ArrowRight') irA(1)
+  else if (evento.key === 'ArrowLeft') irA(-1)
 }
 
 watch(abierto, (valor) => {
@@ -131,6 +160,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alTeclear))
     >
       <div class="flex items-center gap-2 px-4 py-3 text-white">
         <p class="min-w-0 flex-1 truncate text-sm font-semibold">{{ props.titulo }}</p>
+        <span v-if="fotos.length > 1" class="mk-num text-xs">{{ indice + 1 }} / {{ fotos.length }}</span>
         <button
           type="button"
           class="rounded-md px-2 py-1 hover:bg-white/15"
@@ -176,8 +206,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alTeclear))
         @click.self="cerrar"
         @wheel.prevent="alRodar"
       >
+        <button
+          v-if="fotos.length > 1"
+          type="button"
+          class="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white hover:bg-black/70"
+          aria-label="Foto anterior"
+          title="Anterior (←)"
+          @click="irA(-1)"
+        >
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button
+          v-if="fotos.length > 1"
+          type="button"
+          class="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white hover:bg-black/70"
+          aria-label="Foto siguiente"
+          title="Siguiente (→)"
+          @click="irA(1)"
+        >
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="m9 18 6-6-6-6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
         <img
-          :src="props.src"
+          :key="fotoActual"
+          :src="fotoActual"
           :alt="props.alt"
           draggable="false"
           class="max-h-full max-w-full select-none object-contain"

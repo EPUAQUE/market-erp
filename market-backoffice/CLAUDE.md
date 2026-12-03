@@ -270,6 +270,17 @@ de ModalDialog, aquí no hay datos tecleados que perder). Matemática pura en
 `src/utils/zoomImagen.ts` (con spec). Usado en Productos (tabla y form),
 Configuración por tienda y Ventas. Sin verificación visual en navegador.
 
+## Varias fotos por producto (added 2026-12-03)
+
+`components/productos/GaleriaProducto.vue` reemplaza el campo "Imagen" al
+EDITAR un producto (al crear sigue el campo único = principal): ver con
+zoom/flechas, agregar, quitar (confirmación en línea), "Hacer principal".
+Cada acción va directo al backend (`/productos/{id}/imagenes`, ver
+productos.service.ts) y emite `cambio` con la nueva principal — el form la
+guarda en `imagenActualUrl` porque el PUT de producto sobrescribe
+`imagenUrl` con lo que reciba. `ImagenZoom` acepta `cargarGaleria`
+(flechas ←/→). Sin verificación visual en navegador.
+
 ## Forms & maintenance screens
 
 This is the **normative spec** for every search/list/maintenance screen. Key points:

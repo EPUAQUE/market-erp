@@ -1,6 +1,11 @@
 import { apiClient } from '@/services/http/ApiClient'
 import { API_ENDPOINTS } from '@/config/endpoints'
-import type { ImportacionProductosResultado, Producto, ProductoTienda } from '@/types/producto'
+import type {
+  ImagenProducto,
+  ImportacionProductosResultado,
+  Producto,
+  ProductoTienda,
+} from '@/types/producto'
 import type { Pagina } from '@/types/pagina'
 
 export interface DatosProducto {
@@ -46,6 +51,31 @@ class ProductosService {
     const formData = new FormData()
     formData.append('archivo', archivo)
     return apiClient.post<Producto>(API_ENDPOINTS.productos.imagen(id), formData)
+  }
+
+  /** Galería completa (principal primero). Cada mutación devuelve la galería resultante. */
+  listarImagenes(id: number) {
+    return apiClient.get<ImagenProducto[]>(API_ENDPOINTS.productos.imagenes(id))
+  }
+
+  /** Sin foto principal, la nueva pasa a serlo; si no, se agrega al final. */
+  agregarImagen(id: number, archivo: File) {
+    const formData = new FormData()
+    formData.append('archivo', archivo)
+    return apiClient.post<ImagenProducto[]>(API_ENDPOINTS.productos.imagenes(id), formData)
+  }
+
+  /** Quitar la principal promueve la primera adicional. */
+  eliminarImagen(id: number, imagen: ImagenProducto) {
+    const url =
+      imagen.principal || imagen.id === null
+        ? API_ENDPOINTS.productos.imagenPrincipal(id)
+        : API_ENDPOINTS.productos.imagenPorId(id, imagen.id)
+    return apiClient.delete<ImagenProducto[]>(url)
+  }
+
+  hacerImagenPrincipal(id: number, imagenId: number) {
+    return apiClient.post<ImagenProducto[]>(API_ENDPOINTS.productos.hacerImagenPrincipal(id, imagenId))
   }
 
   importar(archivo: File) {

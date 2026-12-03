@@ -52,6 +52,11 @@ export const API_ENDPOINTS = {
     activar: (id: number) => `/api/v1/productos/${id}/activar`,
     desactivar: (id: number) => `/api/v1/productos/${id}/desactivar`,
     imagen: (id: number) => `/api/v1/productos/${id}/imagen`,
+    imagenes: (id: number) => `/api/v1/productos/${id}/imagenes`,
+    imagenPrincipal: (id: number) => `/api/v1/productos/${id}/imagenes/principal`,
+    imagenPorId: (id: number, imagenId: number) => `/api/v1/productos/${id}/imagenes/${imagenId}`,
+    hacerImagenPrincipal: (id: number, imagenId: number) =>
+      `/api/v1/productos/${id}/imagenes/${imagenId}/principal`,
     importar: '/api/v1/productos/importar',
     tiendas: (productoId: number) => `/api/v1/productos/${productoId}/tiendas`,
     tiendaPorId: (productoId: number, id: number) => `/api/v1/productos/${productoId}/tiendas/${id}`,

@@ -17,9 +17,11 @@ import '../../ventas/presentation/barcode_scanner_screen.dart';
 import '../application/alta_rapida_provider.dart';
 import '../application/catalogo_provider.dart';
 import '../application/categorias_provider.dart';
+import '../application/imagenes_producto_provider.dart';
 import '../data/alta_rapida.dart';
 import '../data/alta_rapida_api.dart';
 import '../data/categoria.dart';
+import '../data/imagenes_producto_api.dart';
 import '../data/lector_texto_foto.dart';
 import '../data/texto_detectado.dart';
 import '../../../shared/widgets/visor_imagen.dart';
@@ -87,6 +89,11 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   String? _imagenUrl;
   Uint8List? _fotoBytes;
   String? _fotoNombre;
+
+  /// Fotos ADICIONALES del producto nuevo (además de la principal), para que
+  /// quien vende lo reconozca mejor. Se suben al guardar, después de la
+  /// principal (`POST /productos/{id}/imagenes`). No se mandan a la IA.
+  final List<({Uint8List bytes, String nombre})> _fotosExtra = [];
 
   final _lector = const LectorTextoFoto();
   bool _leyendoTexto = false;
@@ -355,6 +362,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     _imagenUrl = sugerencia?.imagenUrl;
     _fotoBytes = null;
     _fotoNombre = null;
+    _fotosExtra.clear();
     _textoDetectado = const [];
     _avisoIa = null;
     _leyendoTexto = false;
@@ -622,6 +630,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           avisoFoto = e.message;
         }
       }
+      final avisoFotosExtra = await _subirFotosExtra(productoId);
       final avisoExistencia = await _registrarExistencia(
         tiendaId,
         productoId,
@@ -644,6 +653,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
       final avisos = [
         if (avisoFoto != null)
           'La foto no se subió: $avisoFoto Escanéalo de nuevo para agregarla.',
+        ?avisoFotosExtra,
         ?avisoExistencia,
         ?avisoEtiqueta,
       ];
@@ -1174,7 +1184,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     return [
       Card(
         child: ListTile(
-          leading: _miniatura(p.imagenUrl, titulo: p.nombre),
+          leading: _miniatura(p.imagenUrl, titulo: p.nombre, productoId: p.id),
           title: Text(p.nombre),
           subtitle: Text(
             'Ya existe · código ${p.codigoInterno}'
@@ -1241,6 +1251,18 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         const SizedBox(height: 4),
         _botonesFoto(
           (origen) => _subirFotoExistente(tiendaId, p, origen),
+          etiquetaCamara: 'Tomar foto',
+        ),
+        const SizedBox(height: 8),
+      ] else if (p.imagenUrl != null && puedeAsignar) ...[
+        Text(
+          'Agregar otra foto (hasta $maxFotosPorProducto en total) — toca la '
+          'miniatura de arriba para verlas todas:',
+          style: TextStyle(color: colors.textMuted),
+        ),
+        const SizedBox(height: 4),
+        _botonesFoto(
+          (origen) => _agregarFotoExistente(p, origen),
           etiquetaCamara: 'Tomar foto',
         ),
         const SizedBox(height: 8),
@@ -1484,13 +1506,8 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
                 fit: BoxFit.cover,
               ),
             ),
-            () => mostrarImagenAmpliada(
-              context,
-              bytes: fotoBytes,
-              titulo: _nombreCtrl.text.trim().isEmpty
-                  ? null
-                  : _nombreCtrl.text.trim(),
-            ),
+            // Abre la galería local en la principal (índice -1 + 1 = 0).
+            () => _verFotosLocales(-1),
           )
         : _imagenUrl != null
         ? _miniatura(_imagenUrl, tamano: 72)
@@ -1511,40 +1528,196 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
         ],
       );
     }
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        vista,
-        const SizedBox(width: 12),
-        Expanded(
-          child: Wrap(
-            spacing: 4,
-            children: [
-              if (puedeSubirFoto)
-                TextButton.icon(
-                  onPressed: _guardando
-                      ? null
-                      : () => _elegirFotoNuevo(ImageSource.gallery),
-                  icon: const Icon(Icons.swap_horiz),
-                  label: const Text('Cambiar'),
-                ),
-              TextButton.icon(
-                onPressed: _guardando
-                    ? null
-                    : () => setState(() {
-                        _imagenUrl = null;
-                        _fotoBytes = null;
-                        _fotoNombre = null;
-                        _textoDetectado = const [];
-                        _avisoIa = null;
-                      }),
-                icon: const Icon(Icons.close),
-                label: const Text('Quitar'),
+        Row(
+          children: [
+            vista,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  if (puedeSubirFoto)
+                    TextButton.icon(
+                      onPressed: _guardando
+                          ? null
+                          : () => _elegirFotoNuevo(ImageSource.gallery),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: const Text('Cambiar'),
+                    ),
+                  TextButton.icon(
+                    onPressed: _guardando
+                        ? null
+                        : () => setState(() {
+                            _imagenUrl = null;
+                            _fotoBytes = null;
+                            _fotoNombre = null;
+                            _textoDetectado = const [];
+                            _avisoIa = null;
+                          }),
+                    icon: const Icon(Icons.close),
+                    label: const Text('Quitar'),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+        if (puedeSubirFoto) ..._bloqueFotosExtra(colors),
       ],
     );
+  }
+
+  /// Fila de fotos adicionales del producto nuevo (con zoom y quitar) y los
+  /// botones para agregar otra mientras haya cupo.
+  List<Widget> _bloqueFotosExtra(AppColors colors) {
+    final total = 1 + _fotosExtra.length;
+    return [
+      const SizedBox(height: 8),
+      Text(
+        _fotosExtra.isEmpty
+            ? '¿Más fotos? Opcional, hasta $maxFotosPorProducto en total '
+                  '(p. ej. el reverso o la presentación).'
+            : 'Fotos: $total de $maxFotosPorProducto.',
+        style: TextStyle(color: colors.textMuted, fontSize: 12),
+      ),
+      if (_fotosExtra.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (var i = 0; i < _fotosExtra.length; i++)
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  _conZoom(
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.memory(
+                        _fotosExtra[i].bytes,
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    () => _verFotosLocales(i),
+                  ),
+                  Positioned(
+                    top: -10,
+                    right: -10,
+                    child: IconButton.filledTonal(
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 14,
+                      tooltip: 'Quitar foto',
+                      onPressed: _guardando
+                          ? null
+                          : () => setState(() => _fotosExtra.removeAt(i)),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+      if (total < maxFotosPorProducto) ...[
+        const SizedBox(height: 4),
+        _botonesFoto(_agregarFotoExtra, etiquetaCamara: 'Otra foto'),
+      ],
+    ];
+  }
+
+  Future<void> _agregarFotoExtra(ImageSource origen) async {
+    final foto = await _elegirFoto(origen);
+    if (foto == null || !mounted) return;
+    setState(() {
+      _fotosExtra.add((bytes: foto.bytes, nombre: foto.nombre));
+      _error = null;
+    });
+  }
+
+  /// Galería local del producto nuevo (principal propia o sugerida + las
+  /// adicionales, aún sin subir), abierta en la adicional [indiceExtra].
+  void _verFotosLocales(int indiceExtra) {
+    final principalBytes = _fotoBytes;
+    final principalUrl = Environment.resolverImagenUrl(_imagenUrl);
+    final hayPrincipal = principalBytes != null || principalUrl != null;
+    final fotos = [
+      if (principalBytes != null)
+        FotoVisor.bytes(principalBytes)
+      else if (principalUrl != null)
+        FotoVisor.url(principalUrl),
+      for (final f in _fotosExtra) FotoVisor.bytes(f.bytes),
+    ];
+    mostrarGaleria(
+      context,
+      fotos: fotos,
+      inicial: indiceExtra + (hayPrincipal ? 1 : 0),
+      titulo: _nombreCtrl.text.trim().isEmpty ? null : _nombreCtrl.text.trim(),
+    );
+  }
+
+  /// Sube las fotos adicionales del producto recién creado, en orden. Un
+  /// fallo no deshace nada: el producto ya existe y se avisa cuántas faltan.
+  Future<String?> _subirFotosExtra(int productoId) async {
+    if (_fotosExtra.isEmpty) return null;
+    final api = ref.read(imagenesProductoApiProvider);
+    var fallidas = 0;
+    for (final foto in List.of(_fotosExtra)) {
+      try {
+        await api.agregar(
+          productoId: productoId,
+          bytes: foto.bytes,
+          nombreArchivo: foto.nombre,
+        );
+      } on ApiException {
+        fallidas++;
+      }
+    }
+    if (fallidas == 0) return null;
+    return '$fallidas foto(s) adicional(es) no se subieron; agrégalas '
+        'escaneando el producto de nuevo.';
+  }
+
+  /// Producto ya existente con foto: agrega otra a su galería.
+  Future<void> _agregarFotoExistente(
+    ProductoExistente p,
+    ImageSource origen,
+  ) async {
+    final foto = await _elegirFoto(origen);
+    if (foto == null || !mounted) return;
+    setState(() {
+      _guardando = true;
+      _error = null;
+    });
+    try {
+      final galeria = await ref
+          .read(imagenesProductoApiProvider)
+          .agregar(
+            productoId: p.id,
+            bytes: foto.bytes,
+            nombreArchivo: foto.nombre,
+          );
+      if (!mounted) return;
+      setState(() => _guardando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Foto agregada a "${p.nombre}" (${galeria.length} de '
+            '$maxFotosPorProducto).',
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _guardando = false;
+        _error = _textoError(e);
+      });
+    }
   }
 
   List<Widget> _formularioNuevo(AppColors colors, int tiendaId) {
@@ -1820,7 +1993,12 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
 
   /// Miniatura de una imagen ya guardada (o sugerida por Open Food Facts);
   /// tocarla la abre en grande con zoom.
-  Widget _miniatura(String? url, {double tamano = 48, String? titulo}) {
+  Widget _miniatura(
+    String? url, {
+    double tamano = 48,
+    String? titulo,
+    int? productoId,
+  }) {
     final resuelta = Environment.resolverImagenUrl(url);
     final placeholder = Icon(Icons.inventory_2_outlined, size: tamano * 0.6);
     if (resuelta == null) {
@@ -1837,7 +2015,14 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
           errorBuilder: (_, _, _) => placeholder,
         ),
       ),
-      () => mostrarImagenAmpliada(context, url: resuelta, titulo: titulo),
+      () => productoId == null
+          ? mostrarImagenAmpliada(context, url: resuelta, titulo: titulo)
+          : mostrarGaleria(
+              context,
+              fotos: [FotoVisor.url(resuelta)],
+              titulo: titulo,
+              cargarGaleria: cargarGaleriaProducto(ref, productoId),
+            ),
     );
   }
 

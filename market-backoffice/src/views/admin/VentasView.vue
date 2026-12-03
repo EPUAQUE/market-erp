@@ -7,6 +7,7 @@ import { useProductos } from '@/composables/useProductos'
 import { useFiltrosTabla, type FiltroColumna } from '@/composables/useFiltrosTabla'
 import { usePermissionsStore } from '@/stores/permissions.store'
 import { resolverImagenUrl } from '@/utils/imagenUrl'
+import ImagenZoom from '@/components/common/ImagenZoom.vue'
 import { formatCurrency, calcularSubtotal } from '@/utils/money'
 import { formatFechaHora } from '@/utils/fecha'
 import { productosService } from '@/services/productos.service'
@@ -328,11 +329,11 @@ onMounted(async () => {
             class="grid items-center gap-3 sm:grid-cols-12"
           >
             <div class="flex items-center gap-2 sm:col-span-4">
-              <img
+              <ImagenZoom
                 v-if="linea.productoId && imagenProducto(Number(linea.productoId))"
-                :src="imagenProducto(Number(linea.productoId))"
-                alt=""
-                class="h-9 w-9 shrink-0 rounded border border-mk-border object-cover"
+                :src="imagenProducto(Number(linea.productoId))!"
+                :titulo="nombreProducto(Number(linea.productoId))"
+                img-class="h-9 w-9 shrink-0 rounded border border-mk-border object-cover"
               />
               <select
                 v-model="linea.productoId"
@@ -562,11 +563,11 @@ onMounted(async () => {
               class="border-b border-mk-border last:border-0"
             >
               <td class="px-4 py-2">
-                <img
+                <ImagenZoom
                   v-if="imagenProducto(linea.productoId)"
-                  :src="imagenProducto(linea.productoId)"
-                  alt=""
-                  class="h-8 w-8 rounded border border-mk-border object-cover"
+                  :src="imagenProducto(linea.productoId)!"
+                  :titulo="nombreProducto(linea.productoId)"
+                  img-class="h-8 w-8 rounded border border-mk-border object-cover"
                 />
               </td>
               <td class="px-4 py-2">{{ nombreProducto(linea.productoId) }}</td>

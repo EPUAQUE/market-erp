@@ -22,6 +22,7 @@ import '../data/alta_rapida_api.dart';
 import '../data/categoria.dart';
 import '../data/lector_texto_foto.dart';
 import '../data/texto_detectado.dart';
+import '../../../shared/widgets/visor_imagen.dart';
 
 enum _Paso { esperando, consultando, existente, nuevo }
 
@@ -1173,7 +1174,7 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     return [
       Card(
         child: ListTile(
-          leading: _miniatura(p.imagenUrl),
+          leading: _miniatura(p.imagenUrl, titulo: p.nombre),
           title: Text(p.nombre),
           subtitle: Text(
             'Ya existe · código ${p.codigoInterno}'
@@ -1473,13 +1474,22 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
   Widget _bloqueFoto(AppColors colors, bool puedeSubirFoto) {
     final fotoBytes = _fotoBytes;
     final Widget? vista = fotoBytes != null
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Image.memory(
-              fotoBytes,
-              width: 72,
-              height: 72,
-              fit: BoxFit.cover,
+        ? _conZoom(
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.memory(
+                fotoBytes,
+                width: 72,
+                height: 72,
+                fit: BoxFit.cover,
+              ),
+            ),
+            () => mostrarImagenAmpliada(
+              context,
+              bytes: fotoBytes,
+              titulo: _nombreCtrl.text.trim().isEmpty
+                  ? null
+                  : _nombreCtrl.text.trim(),
             ),
           )
         : _imagenUrl != null
@@ -1808,20 +1818,53 @@ class _AltaRapidaScreenState extends ConsumerState<AltaRapidaScreen> {
     );
   }
 
-  Widget _miniatura(String? url, {double tamano = 48}) {
+  /// Miniatura de una imagen ya guardada (o sugerida por Open Food Facts);
+  /// tocarla la abre en grande con zoom.
+  Widget _miniatura(String? url, {double tamano = 48, String? titulo}) {
     final resuelta = Environment.resolverImagenUrl(url);
     final placeholder = Icon(Icons.inventory_2_outlined, size: tamano * 0.6);
     if (resuelta == null) {
       return SizedBox(width: tamano, height: tamano, child: placeholder);
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.network(
-        resuelta,
-        width: tamano,
-        height: tamano,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => placeholder,
+    return _conZoom(
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.network(
+          resuelta,
+          width: tamano,
+          height: tamano,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => placeholder,
+        ),
+      ),
+      () => mostrarImagenAmpliada(context, url: resuelta, titulo: titulo),
+    );
+  }
+
+  /// Hace tocable una miniatura para verla en grande, con una lupa en la
+  /// esquina para que se note que se puede.
+  Widget _conZoom(Widget miniatura, VoidCallback abrir) {
+    return Tooltip(
+      message: 'Ver en grande',
+      child: GestureDetector(
+        onTap: abrir,
+        child: Stack(
+          children: [
+            miniatura,
+            Positioned(
+              right: 2,
+              bottom: 2,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Icon(Icons.zoom_in, size: 14, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

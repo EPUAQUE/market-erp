@@ -10,5 +10,8 @@ public record CrearUnidadMedidaRequest(
 
         @NotBlank(message = "La abreviación es obligatoria")
         @Size(max = 10, message = "La abreviación no puede superar 10 caracteres")
-        String abreviacion) {
+        String abreviacion,
+
+        /** Opcional: {@code null} equivale a {@code false} (unidad entera). */
+        Boolean permiteFraccion) {
 }

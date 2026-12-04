@@ -45,7 +45,8 @@ class TrasladoServiceImplTest {
         inventarioService = mock(InventarioService.class);
         autorizacionTiendaService = mock(AutorizacionTiendaService.class);
         when(autorizacionTiendaService.tieneAcceso(any())).thenReturn(true);
-        trasladoService = new TrasladoServiceImpl(trasladoRepository, inventarioService, autorizacionTiendaService);
+        trasladoService = new TrasladoServiceImpl(
+                trasladoRepository, inventarioService, autorizacionTiendaService, mock(com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService.class));
         when(trasladoRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 

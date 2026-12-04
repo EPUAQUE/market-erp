@@ -4,6 +4,7 @@ import com.ais.marketbackend.auditoria.infrastructure.aop.Auditable;
 import com.ais.marketbackend.inventario.application.dtos.InventarioResumen;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
+import com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService;
 import com.ais.marketbackend.seguridad.application.services.interfaces.AutorizacionTiendaService;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
@@ -55,13 +56,15 @@ public class TrasladoServiceImpl implements TrasladoService {
     private final TrasladoRepository trasladoRepository;
     private final InventarioService inventarioService;
     private final AutorizacionTiendaService autorizacionTiendaService;
+    private final CantidadProductoService cantidadProductoService;
 
     public TrasladoServiceImpl(
             TrasladoRepository trasladoRepository, InventarioService inventarioService,
-            AutorizacionTiendaService autorizacionTiendaService) {
+            AutorizacionTiendaService autorizacionTiendaService, CantidadProductoService cantidadProductoService) {
         this.trasladoRepository = trasladoRepository;
         this.inventarioService = inventarioService;
         this.autorizacionTiendaService = autorizacionTiendaService;
+        this.cantidadProductoService = cantidadProductoService;
     }
 
     @Override
@@ -70,6 +73,7 @@ public class TrasladoServiceImpl implements TrasladoService {
             entidadIdFromReturn = true)
     public TrasladoResumen crear(Long tiendaOrigenId, Long tiendaDestinoId, List<NuevaLineaTraslado> lineas) {
         autorizacionTiendaService.exigirAccesoATodas(List.of(tiendaOrigenId, tiendaDestinoId));
+        lineas.forEach(l -> cantidadProductoService.validarCantidad(l.productoId(), l.cantidad()));
         List<LineaTraslado> lineasDominio = lineas.stream()
                 .map(l -> LineaTraslado.nueva(l.productoId(), l.cantidad()))
                 .toList();

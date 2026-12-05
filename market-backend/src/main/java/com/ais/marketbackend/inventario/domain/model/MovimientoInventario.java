@@ -34,8 +34,8 @@ public class MovimientoInventario {
         if (cantidad.signum() <= 0) {
             throw new IllegalArgumentException("La cantidad del movimiento debe ser mayor que cero.");
         }
-        if (cantidad.remainder(BigDecimal.ONE).signum() != 0) {
-            throw new IllegalArgumentException("La cantidad del movimiento debe ser un número entero.");
+        if (cantidad.stripTrailingZeros().scale() > 4) {
+            throw new IllegalArgumentException("La cantidad del movimiento admite hasta 4 decimales.");
         }
         if (costoUnitario.signum() < 0) {
             throw new IllegalArgumentException("El costo unitario no puede ser negativo.");

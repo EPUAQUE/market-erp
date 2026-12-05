@@ -110,6 +110,8 @@ class DtoContractSnapshotTest {
                 .unidadMedidaId(4L)
                 .imagenUrl("https://example.com/img.jpg")
                 .activo(true)
+                .unidadAbreviacion("u")
+                .permiteFraccion(false)
                 .build();
 
         assertMatchesSnapshot(producto, "contracts/producto-response.json");

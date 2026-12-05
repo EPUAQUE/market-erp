@@ -1,5 +1,6 @@
 package com.ais.marketbackend.inventario.api.mappers;
 
+import com.ais.marketbackend.shared.api.Cantidades;
 import com.ais.marketbackend.compras.application.services.interfaces.CompraService;
 import com.ais.marketbackend.inventario.api.dtos.responses.ExistenciaTiendaResponse;
 import com.ais.marketbackend.inventario.api.dtos.responses.IngresoTiendaResponse;
@@ -38,7 +39,7 @@ public class InventarioApiMapper {
                 .id(resumen.id())
                 .tiendaId(resumen.tiendaId())
                 .productoId(resumen.productoId())
-                .existenciaActual(toPlainString(resumen.existenciaActual()))
+                .existenciaActual(Cantidades.formatear(resumen.existenciaActual()))
                 .costoPromedioActual(toPlainString(resumen.costoPromedioActual()))
                 .build();
     }
@@ -47,7 +48,7 @@ public class InventarioApiMapper {
         return ExistenciaTiendaResponse.builder()
                 .tiendaId(resumen.tiendaId())
                 .tiendaNombre(resumen.tiendaNombre())
-                .existenciaActual(toPlainString(resumen.existenciaActual()))
+                .existenciaActual(Cantidades.formatear(resumen.existenciaActual()))
                 .build();
     }
 
@@ -60,7 +61,7 @@ public class InventarioApiMapper {
                 .fecha(resumen.fecha())
                 .tiendaId(resumen.tiendaId())
                 .productoId(resumen.productoId())
-                .cantidad(toPlainString(resumen.cantidad()))
+                .cantidad(Cantidades.formatear(resumen.cantidad()))
                 .costoUnitario(toPlainString(resumen.costoUnitario()))
                 .tipoMovimiento(resumen.tipoMovimiento().name())
                 .proveedorNombre(proveedorNombre)
@@ -73,7 +74,7 @@ public class InventarioApiMapper {
                 .tiendaId(resumen.tiendaId())
                 .tiendaNombre(resumen.tiendaNombre())
                 .fecha(resumen.fecha())
-                .cantidad(toPlainString(resumen.cantidad()))
+                .cantidad(Cantidades.formatear(resumen.cantidad()))
                 .costoUnitario(toPlainString(resumen.costoUnitario()))
                 .proveedorNombre(resolverProveedorNombre(resumen.tiendaId(), resumen.compraId()))
                 .build();

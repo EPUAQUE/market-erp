@@ -18,3 +18,12 @@ export function calcularSubtotal(
 ): number {
   return Number(cantidad ?? 0) * Number(precioUnitario ?? 0)
 }
+
+/**
+ * Redondea a centavos (half-up) como `LineaVenta.subtotal()` en el backend: con
+ * cantidades por peso (0.3333 lb × Q7.25 = 2.416425) cada línea se cobra
+ * redondeada y el total es la suma de esas líneas.
+ */
+export function redondearCentavos(valor: number): number {
+  return Math.round((valor + Number.EPSILON) * 100) / 100
+}

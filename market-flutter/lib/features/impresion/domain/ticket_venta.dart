@@ -54,6 +54,13 @@ class FormatoTicket {
 
 String formatoQuetzales(Decimal valor) => 'Q ${valor.toStringAsFixed(2)}';
 
+/// "Artículos" del ticket: las unidades de los productos por unidad, más 1 por
+/// cada línea vendida por peso (0.25 lb de tomate es un artículo, no 0.25).
+int contarArticulos(List<LineaCarrito> lineas) => lineas.fold<int>(
+  0,
+  (acc, l) => acc + (l.permiteFraccion ? 1 : l.cantidad.toBigInt().toInt()),
+);
+
 String etiquetaMetodo(MetodoPago metodo) => switch (metodo) {
   MetodoPago.efectivo => 'Efectivo',
   MetodoPago.tarjeta => 'Tarjeta',
@@ -110,14 +117,13 @@ Uint8List generarTicket(
   for (final linea in ticket.lineas) {
     p.texto(linea.nombre);
     p.fila(
-      '  ${linea.cantidad} x ${formatoQuetzales(linea.precioUnitario)}',
+      '  ${linea.cantidadTexto} x ${formatoQuetzales(linea.precioUnitario)}',
       formatoQuetzales(linea.subtotal),
     );
   }
   p.separador();
 
-  final unidades = ticket.lineas.fold<int>(0, (acc, l) => acc + l.cantidad);
-  p.fila('Artículos', '$unidades');
+  p.fila('Artículos', '${contarArticulos(ticket.lineas)}');
   p.texto(
     'TOTAL ${formatoQuetzales(ticket.total)}',
     alineacion: Alineacion.derecha,

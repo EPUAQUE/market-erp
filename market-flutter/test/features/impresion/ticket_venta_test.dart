@@ -71,7 +71,7 @@ void main() {
           productoId: 1,
           nombre: 'Coca Cola 600ml',
           precioUnitario: Decimal.parse('8.5'),
-          cantidad: 2,
+          cantidad: Decimal.fromInt(2),
         ),
       ],
       total: Decimal.parse('17'),
@@ -114,5 +114,36 @@ void main() {
     expect(texto, contains('pendiente de sincronizar'));
     expect(texto, contains('Ref. ABCDEF12'));
     expect(texto, contains('REIMPRESI'));
+  });
+
+  test('venta por peso: muestra libras y cuenta 1 artículo por línea', () {
+    final lineas = [
+      LineaCarrito(
+        productoId: 1,
+        nombre: 'Tomate',
+        precioUnitario: Decimal.parse('7.25'),
+        cantidad: Decimal.parse('0.25'),
+        permiteFraccion: true,
+        unidadAbreviacion: 'lb',
+      ),
+      LineaCarrito(
+        productoId: 2,
+        nombre: 'Coca Cola 600ml',
+        precioUnitario: Decimal.parse('8.5'),
+        cantidad: Decimal.fromInt(2),
+      ),
+    ];
+    expect(contarArticulos(lineas), 3);
+    final ticket = TicketVenta(
+      ventaId: 7,
+      correlationId: 'abcdef12-0000',
+      fecha: DateTime(2026, 12, 7),
+      lineas: lineas,
+      total: Decimal.parse('18.81'),
+      metodo: MetodoPago.efectivo,
+    );
+    final texto = _textoPlano(generarTicket(ticket, const FormatoTicket()));
+    expect(texto, contains('0.25 lb x Q 7.25'));
+    expect(texto, contains('Q 1.81'));
   });
 }

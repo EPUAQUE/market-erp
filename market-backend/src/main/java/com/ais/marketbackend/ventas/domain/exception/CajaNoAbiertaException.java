@@ -4,8 +4,10 @@ import com.ais.marketbackend.shared.exceptions.BusinessException;
 import org.springframework.http.HttpStatus;
 
 /**
- * Se lanza al completar una venta que mueve efectivo/tarjeta/transferencia
- * (cualquier método salvo CREDITO) si la tienda no tiene una caja abierta —
+ * Se lanza al completar una venta con pago en EFECTIVO (total o parte de un
+ * MIXTO) si la tienda no tiene una caja abierta. Tarjeta/transferencia/crédito
+ * no la exigen: no pasan por la gaveta (decisión 2026-12-07, arqueo solo de
+ * efectivo) —
  * sin esto, {@code CajaService.registrarMovimientoSiHayAbierta} descartaba el
  * ingreso en silencio (diseñado así a propósito para Cuentas por
  * Cobrar/Pagar, donde una tienda puede no operar caja diaria) y la venta se

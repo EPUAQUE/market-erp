@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.ais.marketbackend.caja.application.dtos.CajaSesionResumen;
 import com.ais.marketbackend.caja.application.services.impl.CajaServiceImpl;
+import com.ais.marketbackend.caja.domain.exception.CajaNoAbiertaParaEfectivoException;
 import com.ais.marketbackend.caja.domain.exception.CajaSesionAbiertaException;
 import com.ais.marketbackend.caja.domain.exception.CorrelationIdReutilizadoException;
 import com.ais.marketbackend.caja.domain.exception.ReferenciaInvalidaException;
@@ -225,6 +226,26 @@ class CajaServiceImplTest {
 
         assertThat(resultado).isPresent();
         assertThat(resultado.get().saldoEsperado()).isEqualByComparingTo(new BigDecimal("110.00"));
+    }
+
+    @Test
+    void registrarIngresoEfectivoSinCajaAbiertaLanzaCajaNoAbierta() {
+        when(cajaSesionRepository.findAbiertaByTiendaIdConBloqueo(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cajaService.registrarIngresoEfectivo(1L, "Venta #5 (EFECTIVO)", BigDecimal.TEN))
+                .isInstanceOf(CajaNoAbiertaParaEfectivoException.class);
+        verify(cajaSesionRepository, never()).save(any());
+    }
+
+    @Test
+    void registrarIngresoEfectivoSumaAlSaldoEsperado() {
+        CajaSesion sesion = CajaSesion.nueva(1L, new BigDecimal("100.00"));
+        when(cajaSesionRepository.findAbiertaByTiendaIdConBloqueo(1L)).thenReturn(Optional.of(sesion));
+
+        CajaSesionResumen resultado =
+                cajaService.registrarIngresoEfectivo(1L, "Venta #5 (EFECTIVO)", new BigDecimal("10.00"));
+
+        assertThat(resultado.saldoEsperado()).isEqualByComparingTo(new BigDecimal("110.00"));
     }
 
     @Test

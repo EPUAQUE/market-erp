@@ -6,6 +6,7 @@ import com.ais.marketbackend.auditoria.infrastructure.persistence.mappers.AuditE
 import com.ais.marketbackend.auditoria.infrastructure.persistence.repositories.AuditEventJpaRepository;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.infrastructure.persistence.PaginaMapper;
+import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
@@ -38,6 +39,13 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
     public Pagina<AuditEvent> listarPorTienda(Long tiendaId, int pagina, int tamano) {
         return PaginaMapper.desde(jpaRepository
                 .findByTiendaId(tiendaId, PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO))
+                .map(mapper::toDomain));
+    }
+
+    @Override
+    public Pagina<AuditEvent> listarPorTiendas(Set<Long> tiendaIds, int pagina, int tamano) {
+        return PaginaMapper.desde(jpaRepository
+                .findByTiendaIdIn(tiendaIds, PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO))
                 .map(mapper::toDomain));
     }
 }

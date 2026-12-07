@@ -5,7 +5,11 @@ import com.ais.marketbackend.auditoria.application.services.interfaces.Auditoria
 import com.ais.marketbackend.auditoria.domain.model.AuditEvent;
 import com.ais.marketbackend.auditoria.domain.repository.AuditEventRepository;
 import com.ais.marketbackend.auditoria.domain.service.AuditoriaRegistrador;
+import com.ais.marketbackend.seguridad.application.services.interfaces.AutorizacionTiendaService;
 import com.ais.marketbackend.shared.domain.Pagina;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditoriaServiceImpl implements AuditoriaService, AuditoriaRegistrador {
 
     private final AuditEventRepository auditEventRepository;
+    private final AutorizacionTiendaService autorizacionTiendaService;
 
-    public AuditoriaServiceImpl(AuditEventRepository auditEventRepository) {
+    public AuditoriaServiceImpl(
+            AuditEventRepository auditEventRepository, AutorizacionTiendaService autorizacionTiendaService) {
         this.auditEventRepository = auditEventRepository;
+        this.autorizacionTiendaService = autorizacionTiendaService;
     }
 
     @Override
@@ -32,11 +39,21 @@ public class AuditoriaServiceImpl implements AuditoriaService, AuditoriaRegistra
 
     @Override
     public Pagina<AuditEventResumen> listarTodo(int pagina, int tamano) {
-        return auditEventRepository.listarTodo(pagina, tamano).map(this::toResumen);
+        // Solo un usuario de alcance global ve todo, incluidos los eventos sin tienda
+        // (login fallido, rate limit). Uno de tienda ve solo sus tiendas.
+        Optional<Set<Long>> permitidas = autorizacionTiendaService.tiendaIdsPermitidas();
+        if (permitidas.isEmpty()) {
+            return auditEventRepository.listarTodo(pagina, tamano).map(this::toResumen);
+        }
+        if (permitidas.get().isEmpty()) {
+            return new Pagina<>(List.of(), pagina, tamano, 0, 0);
+        }
+        return auditEventRepository.listarPorTiendas(permitidas.get(), pagina, tamano).map(this::toResumen);
     }
 
     @Override
     public Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, int pagina, int tamano) {
+        autorizacionTiendaService.exigirAcceso(tiendaId);
         return auditEventRepository.listarPorTienda(tiendaId, pagina, tamano).map(this::toResumen);
     }
 

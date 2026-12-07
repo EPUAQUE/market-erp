@@ -126,6 +126,9 @@ export const API_ENDPOINTS = {
     generarPago: (tiendaId: number, id: number) =>
       `/api/v1/gastos-programados/tiendas/${tiendaId}/${id}/generar-pago`,
   },
+  auditoria: {
+    porTienda: (tiendaId: number) => `/api/v1/auditoria/tiendas/${tiendaId}`,
+  },
   notificaciones: {
     porTienda: (tiendaId: number) => `/api/v1/notificaciones/tiendas/${tiendaId}`,
     noLeidas: (tiendaId: number) => `/api/v1/notificaciones/tiendas/${tiendaId}/no-leidas`,

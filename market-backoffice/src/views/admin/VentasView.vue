@@ -120,28 +120,11 @@ const totalFormulario = computed(() =>
 
 type LineaVentaForm = (typeof form.value.lineas)[number]
 
-// Cantidad/precio unitario y subtotal son dos formas de capturar lo mismo — el
-// precio unitario es el único que se manda al backend (LineaVentaRequest no tiene
-// subtotal, lo recalcula server-side), así que editar el subtotal solo sirve para
-// despejar el precio unitario a partir de él, nunca al revés en simultáneo.
+// El precio unitario es siempre el precio vigente de la tienda: el backend ignora
+// el que se manda y usa ProductoTienda.precioVenta (VentaServiceImpl.conPrecioVigente).
+// Por eso precio y subtotal son de solo lectura: se autocompletan al elegir el
+// producto y el subtotal se recalcula al cambiar la cantidad.
 function onCantidadOPrecioUnitarioInput(linea: LineaVentaForm) {
-  if (linea.cantidad === '' || linea.precioUnitario === '') return
-  linea.subtotal = calcularSubtotal(linea.cantidad, linea.precioUnitario).toFixed(2)
-}
-
-// Solo recalcula precioUnitario mientras se escribe — nunca reescribe linea.subtotal
-// acá (es el mismo campo donde el usuario está tecleando; sobreescribirlo en cada
-// tecla pelea con la escritura).
-function onSubtotalInput(linea: LineaVentaForm) {
-  const cantidad = Number(linea.cantidad)
-  if (linea.cantidad === '' || cantidad <= 0 || linea.subtotal === '') return
-  linea.precioUnitario = (Number(linea.subtotal) / cantidad).toFixed(2)
-}
-
-// Al salir del campo Subtotal, lo redondea a lo que realmente va a resultar de
-// cantidad × precioUnitario (ya redondeado a 2 decimales) — para que lo que se ve
-// coincida siempre con lo que el backend calcula.
-function onSubtotalBlur(linea: LineaVentaForm) {
   if (linea.cantidad === '' || linea.precioUnitario === '') return
   linea.subtotal = calcularSubtotal(linea.cantidad, linea.precioUnitario).toFixed(2)
 }
@@ -362,20 +345,21 @@ onMounted(async () => {
               type="number"
               step="0.01"
               min="0"
-              required
+              readonly
+              tabindex="-1"
+              title="Precio vigente de la tienda"
               placeholder="Precio unitario"
-              class="mk-input w-full rounded border border-mk-border bg-transparent px-3 py-2 sm:col-span-2"
-              @input="onCantidadOPrecioUnitarioInput(linea)"
+              class="mk-input w-full rounded border border-mk-border bg-transparent px-3 py-2 sm:col-span-2 opacity-70"
             />
             <input
               v-model="linea.subtotal"
               type="number"
               step="0.01"
               min="0"
+              readonly
+              tabindex="-1"
               placeholder="Subtotal"
-              class="mk-input mk-num w-full rounded border border-mk-border bg-transparent px-3 py-2 sm:col-span-2"
-              @input="onSubtotalInput(linea)"
-              @blur="onSubtotalBlur(linea)"
+              class="mk-input mk-num w-full rounded border border-mk-border bg-transparent px-3 py-2 sm:col-span-2 opacity-70"
             />
             <button
               type="button"

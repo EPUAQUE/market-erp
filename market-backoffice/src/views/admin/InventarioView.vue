@@ -50,7 +50,7 @@ const form = ref({
   productoId: '',
   cantidad: '',
   costoUnitario: '',
-  tipoMovimiento: 'COMPRA' as TipoMovimiento,
+  tipoMovimiento: 'AJUSTE_POSITIVO' as TipoMovimiento,
 })
 
 const TIPOS_MOVIMIENTO: TipoMovimiento[] = [
@@ -62,6 +62,14 @@ const TIPOS_MOVIMIENTO: TipoMovimiento[] = [
   'TRASLADO_SALIDA',
   'DEVOLUCION_CLIENTE',
   'DEVOLUCION_PROVEEDOR',
+]
+
+// El endpoint manual solo admite ajustes (el backend rechaza el resto con 400):
+// compras, ventas y traslados mueven inventario desde su propio módulo, con su
+// documento de respaldo. La merma se registra como ajuste negativo.
+const TIPOS_AJUSTE_MANUAL: { valor: TipoMovimiento; etiqueta: string }[] = [
+  { valor: 'AJUSTE_POSITIVO', etiqueta: 'Ajuste positivo (entrada)' },
+  { valor: 'AJUSTE_NEGATIVO', etiqueta: 'Ajuste negativo (merma o salida)' },
 ]
 
 function nombreProducto(productoId: number): string {
@@ -124,7 +132,7 @@ watch([movimientosPagina, movimientosTamano], () => {
 // el producto/cantidad/tipo de la vez anterior visibles al reabrir (mismo bug
 // que UsuariosView, ver PLAN_MEJORAS.md).
 function abrirRegistrarMovimiento() {
-  form.value = { productoId: '', cantidad: '', costoUnitario: '', tipoMovimiento: 'COMPRA' }
+  form.value = { productoId: '', cantidad: '', costoUnitario: '', tipoMovimiento: 'AJUSTE_POSITIVO' }
   showForm.value = true
 }
 
@@ -138,7 +146,7 @@ async function onSubmit() {
   })
   if (ok) {
     showForm.value = false
-    form.value = { productoId: '', cantidad: '', costoUnitario: '', tipoMovimiento: 'COMPRA' }
+    form.value = { productoId: '', cantidad: '', costoUnitario: '', tipoMovimiento: 'AJUSTE_POSITIVO' }
   }
 }
 
@@ -211,7 +219,9 @@ onMounted(async () => {
               v-model="form.tipoMovimiento"
               class="mk-input w-full rounded border border-mk-border bg-transparent px-3 py-2"
             >
-              <option v-for="tipo in TIPOS_MOVIMIENTO" :key="tipo" :value="tipo">{{ tipo }}</option>
+              <option v-for="tipo in TIPOS_AJUSTE_MANUAL" :key="tipo.valor" :value="tipo.valor">
+                {{ tipo.etiqueta }}
+              </option>
             </select>
           </div>
           <div class="space-y-1">

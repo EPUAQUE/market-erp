@@ -40,6 +40,10 @@ class FakeVentaApiServidor extends VentaApi {
   int fallosDeRedRestantesEnCrear = 0;
   int fallosDeRedRestantesEnCompletar = 0;
 
+  /// Cuántas veces más `crear()` debe responder 503 (backend reiniciándose
+  /// durante un despliegue) — error transitorio, no de red ni de negocio.
+  int fallos503RestantesEnCrear = 0;
+
   /// Precarga el estado en el que había quedado el backend para esta clave
   /// de idempotencia ANTES de este intento — sin esto, el escenario por
   /// defecto es "el backend nunca vio la venta".
@@ -80,6 +84,10 @@ class FakeVentaApiServidor extends VentaApi {
     String? correlationId,
   }) async {
     llamadasCrear++;
+    if (fallos503RestantesEnCrear > 0) {
+      fallos503RestantesEnCrear--;
+      throw ApiException(message: 'Servicio no disponible', status: 503);
+    }
     if (fallosDeRedRestantesEnCrear > 0) {
       fallosDeRedRestantesEnCrear--;
       throw _errorDeRed();

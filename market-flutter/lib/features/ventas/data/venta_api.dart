@@ -180,12 +180,15 @@ class CuentaPorCobrarApi {
     required int cuentaId,
     required Decimal monto,
     required MetodoPago metodoPago,
+    String? correlationId,
   }) {
     return _client.post<void>(
       '/api/v1/cuentas-por-cobrar/tiendas/$tiendaId/$cuentaId/cobros',
       data: {
         'monto': monto.toString(),
         'metodoPago': metodoPagoToJson(metodoPago),
+        // Clave de idempotencia: reintentar el mismo abono no lo duplica.
+        'correlationId': ?correlationId,
       },
       parser: (_) {},
     );

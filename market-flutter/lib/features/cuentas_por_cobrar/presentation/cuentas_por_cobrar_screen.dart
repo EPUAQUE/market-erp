@@ -290,6 +290,9 @@ class RegistrarAbonoSheet extends ConsumerStatefulWidget {
 
 class _RegistrarAbonoSheetState extends ConsumerState<RegistrarAbonoSheet> {
   MetodoPago _metodo = MetodoPago.efectivo;
+  // Una clave por hoja abierta: reintentar tras un error de red reenvía la
+  // misma y el backend no registra el abono dos veces.
+  final _correlationId = nuevoCorrelationId();
   final _montoController = TextEditingController();
   bool _guardando = false;
   String? _error;
@@ -324,6 +327,7 @@ class _RegistrarAbonoSheetState extends ConsumerState<RegistrarAbonoSheet> {
             cuentaId: widget.cuenta.id,
             monto: monto,
             metodoPago: _metodo,
+            correlationId: _correlationId,
           );
       ref.invalidate(cuentasPorCobrarPendientesProvider(widget.tiendaId));
       if (mounted) Navigator.of(context).pop();

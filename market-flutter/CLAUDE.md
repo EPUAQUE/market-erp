@@ -2171,3 +2171,12 @@ nueva dev_dependency). Sin probar en dispositivo.
   the sale queued; a permanent one marks it with an error. Before, the queue used an
   in-memory cache that fell back to id `1`, which in another database can be a real
   customer.
+
+### Historial de ventas offline descartadas — built 2026-12-07
+
+Descartar una venta atascada en "Pendientes con error" ya no la borra sin rastro:
+
+- `SyncEngineNotifier.descartar` llama `LocalStore.descartarVentaPendiente`, que en una sola transacción Isar la saca de `VentaPendienteIsar` y la guarda en `VentaDescartadaIsar` (colección nueva, cambio aditivo: no se subió `esquemaLocalVersionActual`).
+- El drenado (`_reportarVentaDescartada`, después de ventas y movimientos de caja) la manda a `POST /api/v1/ventas/tiendas/{tiendaId}/descartadas-offline` y la borra del teléfono al recibir respuesta. El backend la registra en la auditoría (`VENTA_OFFLINE_DESCARTADA`, idempotente por `correlationId`) y el backoffice la muestra en "Ventas descartadas" (permiso `AUDITORIA_VER`).
+- Mientras no se haya enviado cuenta en `pendientesSincronizarProvider`, así que bloquea el cierre de sesión igual que una venta pendiente.
+- Error transitorio: se reintenta en el próximo ciclo. Rechazo definitivo (400, 404 de un backend sin el endpoint): se registra en el log y se suelta, para no bloquear el cierre de sesión para siempre. Por eso hay que desplegar el backend antes que esta versión de la app.

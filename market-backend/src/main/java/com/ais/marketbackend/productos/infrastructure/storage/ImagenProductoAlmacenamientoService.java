@@ -2,8 +2,11 @@ package com.ais.marketbackend.productos.infrastructure.storage;
 
 import com.ais.marketbackend.productos.domain.exception.ImagenInvalidaException;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -52,7 +55,11 @@ public class ImagenProductoAlmacenamientoService {
             throw new ImagenInvalidaException(
                     "La imagen supera el tamaño máximo permitido (" + (maxBytes / 1024 / 1024) + "MB).");
         }
-        String extension = EXTENSIONES_PERMITIDAS.get(archivo.getContentType());
+        // El tipo se decide por los primeros bytes del archivo, no por el Content-Type
+        // que declara el navegador (lo controla quien sube): así un HTML o un SVG con
+        // script renombrado a .jpg no se guarda ni se sirve como imagen.
+        String tipo = tipoReal(archivo);
+        String extension = tipo == null ? null : EXTENSIONES_PERMITIDAS.get(tipo);
         if (extension == null) {
             throw new ImagenInvalidaException("Formato no permitido — use JPG, PNG o WEBP.");
         }
@@ -64,6 +71,29 @@ public class ImagenProductoAlmacenamientoService {
         } catch (IOException e) {
             throw new IllegalStateException("No se pudo guardar la imagen del producto.", e);
         }
+    }
+
+    /** JPEG, PNG o WEBP según la firma del archivo; {@code null} si no es ninguno. */
+    static String tipoReal(MultipartFile archivo) {
+        byte[] cabecera = new byte[12];
+        int leidos;
+        try (InputStream entrada = archivo.getInputStream()) {
+            leidos = entrada.readNBytes(cabecera, 0, cabecera.length);
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo leer la imagen del producto.", e);
+        }
+        if (leidos >= 3 && (cabecera[0] & 0xFF) == 0xFF && (cabecera[1] & 0xFF) == 0xD8 && (cabecera[2] & 0xFF) == 0xFF) {
+            return "image/jpeg";
+        }
+        if (leidos >= 8 && Arrays.equals(Arrays.copyOf(cabecera, 8),
+                new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'})) {
+            return "image/png";
+        }
+        if (leidos >= 12 && new String(cabecera, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
+                && new String(cabecera, 8, 4, StandardCharsets.US_ASCII).equals("WEBP")) {
+            return "image/webp";
+        }
+        return null;
     }
 
     /**

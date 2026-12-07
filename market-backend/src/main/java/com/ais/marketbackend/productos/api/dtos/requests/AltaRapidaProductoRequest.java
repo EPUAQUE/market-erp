@@ -3,6 +3,7 @@ package com.ais.marketbackend.productos.api.dtos.requests;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
@@ -30,6 +31,7 @@ public record AltaRapidaProductoRequest(
         @NotNull(message = "La unidad de medida es obligatoria") Long unidadMedidaId,
 
         @Size(max = 500, message = "La imagen no puede superar 500 caracteres")
+        @Pattern(regexp = ImagenUrlValida.PATRON, message = ImagenUrlValida.MENSAJE)
         String imagenUrl,
 
         @NotNull(message = "La tienda es obligatoria") Long tiendaId,

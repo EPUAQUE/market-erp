@@ -2152,3 +2152,22 @@ Cobros y pagos sueltos (`RegistrarAbonoSheet`/`RegistrarPagoSheet`) mandan un
 `correlationId` por hoja abierta (backend idempotente desde PR #58).
 Tests: `test/core/sync/sync_engine_reintento_test.dart` (usa `fake_async`,
 nueva dev_dependency). Sin probar en dispositivo.
+
+## Red y configuración del build release (auditoría, dic 2026)
+
+- `src/main/res/xml/network_security_config.xml` no allows cleartext HTTP to any
+  host: the backend is HTTPS-only (`https://inven365.com.gt`). The debug and profile
+  variants have their own copy (`src/debug/res/xml`, `src/profile/res/xml`) that
+  allows HTTP to `10.0.2.2`, `localhost` and `127.0.0.1` for local development. This
+  replaces the old `test-server.local` placeholder.
+- A release build whose `API_BASE_URL` is not `https://...` (for example, built
+  without `--dart-define`, which falls back to `http://localhost:8080`) opens a
+  screen that explains the misconfiguration instead of the app
+  (`Environment.problemaDeConfiguracion`, `main.dart`). Before, it "worked" offline
+  and never synced, with no visible sign.
+- Offline sales to Consumidor Final are queued with `clienteId` and
+  `clientePendienteLocalId` both null. `SyncEngineNotifier` asks the backend for the
+  real id (`GET /clientes/consumidor-final`) when it syncs. A transient error leaves
+  the sale queued; a permanent one marks it with an error. Before, the queue used an
+  in-memory cache that fell back to id `1`, which in another database can be a real
+  customer.

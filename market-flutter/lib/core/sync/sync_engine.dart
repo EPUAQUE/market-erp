@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,10 +113,17 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
       await store.limpiarClientesPendientesSincronizadosSinReferencia();
 
       state = EstadoConexion.conectado;
-    } catch (_) {
+    } catch (error, stack) {
       // Un error inesperado (Isar, bug) dejaba el indicador pegado en
       // "Sincronizando". Lo pendiente sigue en la cola; el próximo ciclo
-      // periódico lo vuelve a intentar.
+      // periódico lo vuelve a intentar. Se registra con su stack para que
+      // no se pierda en silencio (visible con `flutter logs` / logcat).
+      developer.log(
+        'Error inesperado al sincronizar la cola offline',
+        name: 'SyncEngine',
+        error: error,
+        stackTrace: stack,
+      );
       state = EstadoConexion.conectado;
     } finally {
       _drenando = false;
@@ -171,7 +179,19 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
     VentaPendienteLocal venta,
   ) async {
     int clienteId;
-    if (venta.clientePendienteLocalId == null) {
+    if (venta.clientePendienteLocalId == null && venta.clienteId == null) {
+      // Venta offline a Consumidor Final: el id se resuelve acá, con red, en
+      // vez de suponer uno al vender (antes se usaba `1` si la app no lo había
+      // consultado en esa sesión, y en otra base el 1 puede ser un cliente real).
+      try {
+        clienteId =
+            (await ref.read(clientesApiProvider).obtenerConsumidorFinal()).id;
+      } on ApiException catch (error) {
+        if (error.esTransitorio) return false;
+        await store.marcarVentaPendienteConError(venta.id, error.message);
+        return true;
+      }
+    } else if (venta.clientePendienteLocalId == null) {
       clienteId = venta.clienteId!;
     } else {
       final resuelto = await _resolverClientePendiente(

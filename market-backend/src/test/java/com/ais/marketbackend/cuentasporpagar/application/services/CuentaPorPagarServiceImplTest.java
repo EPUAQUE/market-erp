@@ -47,7 +47,7 @@ class CuentaPorPagarServiceImplTest {
         CuentaPorPagar cuenta = withId(CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorPagarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        assertThatThrownBy(() -> cuentaPorPagarService.registrarPago(99L, 9L, BigDecimal.TEN))
+        assertThatThrownBy(() -> cuentaPorPagarService.registrarPago(99L, 9L, BigDecimal.TEN, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -56,7 +56,7 @@ class CuentaPorPagarServiceImplTest {
         CuentaPorPagar cuenta = withId(CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorPagarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        CuentaPorPagarResumen resumen = cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("30.00"));
+        CuentaPorPagarResumen resumen = cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("30.00"), null);
 
         assertThat(resumen.saldoPendiente()).isEqualByComparingTo(new BigDecimal("70.00"));
     }
@@ -66,7 +66,7 @@ class CuentaPorPagarServiceImplTest {
         CuentaPorPagar cuenta = withId(CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorPagarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("30.00"));
+        cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("30.00"), null);
 
         org.mockito.Mockito.verify(cajaService).registrarMovimientoSiHayAbierta(
                 3L, com.ais.marketbackend.caja.domain.model.TipoMovimientoCaja.EGRESO,
@@ -74,11 +74,23 @@ class CuentaPorPagarServiceImplTest {
     }
 
     @Test
+    void reintentoConElMismoCorrelationIdNoDuplicaElEgresoEnCaja() {
+        CuentaPorPagar cuenta = withId(CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
+        cuenta.registrarPago(new BigDecimal("30.00"), "k1");
+        when(cuentaPorPagarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
+
+        cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("30.00"), "k1");
+
+        org.mockito.Mockito.verifyNoInteractions(cajaService);
+        assertThat(cuenta.getPagos()).hasSize(1);
+    }
+
+    @Test
     void registrarPagoQueExcedeElSaldoLanzaExcepcion() {
         CuentaPorPagar cuenta = withId(CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorPagarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        assertThatThrownBy(() -> cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("200.00")))
+        assertThatThrownBy(() -> cuentaPorPagarService.registrarPago(3L, 9L, new BigDecimal("200.00"), null))
                 .isInstanceOf(PagoExcedeSaldoException.class);
     }
 

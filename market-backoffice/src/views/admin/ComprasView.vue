@@ -127,7 +127,11 @@ function quitarLinea(index: number) {
   if (form.value.lineas.length > 1) form.value.lineas.splice(index, 1)
 }
 
+// Clave de idempotencia: una por formulario abierto, no por clic (ver useVentas.crear).
+const correlationId = ref('')
+
 function abrirCrear() {
+  correlationId.value = crypto.randomUUID()
   form.value = {
     proveedorId: '',
     lineas: [{ productoId: '', cantidad: '', costoUnitario: '', subtotal: '' }],
@@ -157,6 +161,7 @@ async function onSubmit() {
       cantidad: l.cantidad,
       costoUnitario: l.costoUnitario,
     })),
+    correlationId.value,
   )
   if (ok) showForm.value = false
 }

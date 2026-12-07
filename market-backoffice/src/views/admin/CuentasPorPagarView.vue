@@ -31,6 +31,7 @@ const {
   totalPaginas,
   cargar,
   registrarPago,
+  enviando,
   anular,
 } = useCuentasPorPagar()
 const { items: tiendas, cargar: cargarTiendas } = useTiendas()
@@ -40,6 +41,8 @@ const permissions = usePermissionsStore()
 const tiendaId = ref<number | null>(null)
 const detalleAbiertoId = ref<number | null>(null)
 const montoPago = ref('')
+// Clave de idempotencia del pago en curso (ver CuentasPorCobrarView).
+const clavePago = ref(crypto.randomUUID())
 
 function nombreProveedor(proveedorId: number): string {
   return proveedores.value.find((p) => p.id === proveedorId)?.nombre ?? `#${proveedorId}`
@@ -73,6 +76,7 @@ const {
 function toggleDetalle(cuenta: CuentaPorPagar) {
   detalleAbiertoId.value = detalleAbiertoId.value === cuenta.id ? null : cuenta.id
   montoPago.value = ''
+  clavePago.value = crypto.randomUUID()
 }
 
 watch(tiendaId, (id) => {
@@ -90,8 +94,11 @@ watch([pagina, tamano], () => {
 
 async function onPagar(cuenta: CuentaPorPagar) {
   if (tiendaId.value === null || !montoPago.value) return
-  const ok = await registrarPago(tiendaId.value, cuenta, montoPago.value)
-  if (ok) montoPago.value = ''
+  const ok = await registrarPago(tiendaId.value, cuenta, montoPago.value, clavePago.value)
+  if (ok) {
+    montoPago.value = ''
+    clavePago.value = crypto.randomUUID()
+  }
 }
 
 function onAnular(cuenta: CuentaPorPagar) {
@@ -271,9 +278,10 @@ onMounted(async () => {
         </div>
         <button
           type="submit"
-          class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white"
+          :disabled="enviando"
+          class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
-          Registrar pago
+          {{ enviando ? 'Registrando…' : 'Registrar pago' }}
         </button>
       </form>
 

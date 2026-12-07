@@ -116,7 +116,7 @@ class CompraConcurrenciaIT {
 
         CompraResumen compra = compraService.crear(
                 tiendaId, proveedor.id(),
-                List.of(new NuevaLineaCompra(producto.id(), new BigDecimal("10"), new BigDecimal("5.00"))));
+                List.of(new NuevaLineaCompra(producto.id(), new BigDecimal("10"), new BigDecimal("5.00"))), null);
 
         List<Callable<Boolean>> tareas = List.of(
                 () -> recibirSiEsPosible(compra.id()), () -> recibirSiEsPosible(compra.id()));

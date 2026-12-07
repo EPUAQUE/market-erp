@@ -11,8 +11,14 @@ public class Cobro {
     private final Instant fecha;
     private final BigDecimal monto;
     private final MetodoPago metodoPago;
+    /** Clave de idempotencia del cliente; {@code null} en cobros viejos o sin clave. */
+    private final String correlationId;
 
     public Cobro(Long id, Instant fecha, BigDecimal monto, MetodoPago metodoPago) {
+        this(id, fecha, monto, metodoPago, null);
+    }
+
+    public Cobro(Long id, Instant fecha, BigDecimal monto, MetodoPago metodoPago, String correlationId) {
         this.id = id;
         this.fecha = Objects.requireNonNull(fecha, "fecha");
         Objects.requireNonNull(monto, "monto");
@@ -21,10 +27,15 @@ public class Cobro {
         }
         this.monto = monto;
         this.metodoPago = metodoPago;
+        this.correlationId = correlationId;
     }
 
     public static Cobro nuevo(BigDecimal monto, MetodoPago metodoPago) {
-        return new Cobro(null, Instant.now(), monto, metodoPago);
+        return nuevo(monto, metodoPago, null);
+    }
+
+    public static Cobro nuevo(BigDecimal monto, MetodoPago metodoPago, String correlationId) {
+        return new Cobro(null, Instant.now(), monto, metodoPago, correlationId);
     }
 
     public Long getId() {
@@ -41,5 +52,9 @@ public class Cobro {
 
     public MetodoPago getMetodoPago() {
         return metodoPago;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
     }
 }

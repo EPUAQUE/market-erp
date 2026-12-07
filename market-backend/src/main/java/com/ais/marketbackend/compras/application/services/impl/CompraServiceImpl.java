@@ -7,13 +7,17 @@ import com.ais.marketbackend.compras.application.dtos.NuevaLineaCompra;
 import com.ais.marketbackend.compras.application.services.interfaces.CompraService;
 import com.ais.marketbackend.compras.domain.model.Compra;
 import com.ais.marketbackend.compras.domain.model.LineaCompra;
+import com.ais.marketbackend.compras.domain.exception.ReferenciaInvalidaException;
 import com.ais.marketbackend.compras.domain.repository.CompraRepository;
 import com.ais.marketbackend.cuentasporpagar.application.services.interfaces.CuentaPorPagarService;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
+import com.ais.marketbackend.shared.api.ClavesIdempotencia;
 import com.ais.marketbackend.shared.domain.Pagina;
+import com.ais.marketbackend.shared.exceptions.ClaveIdempotenciaReutilizadaException;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,15 +45,47 @@ public class CompraServiceImpl implements CompraService {
         this.cuentaPorPagarService = cuentaPorPagarService;
     }
 
+    /**
+     * Sin {@code @Transactional} a propósito, igual que {@code VentaServiceImpl.crear}:
+     * si dos requests con la misma clave chocan contra la restricción única, la
+     * transacción del perdedor quedaría marcada para rollback y no podría devolver
+     * la compra del ganador. El {@code save} ya es atómico por sí solo.
+     */
     @Override
-    @Transactional
     @Auditable(accion = "COMPRA_CREADA", entidad = "COMPRA", tiendaIdParam = "tiendaId", entidadIdFromReturn = true)
-    public CompraResumen crear(Long tiendaId, Long proveedorId, List<NuevaLineaCompra> lineas) {
+    public CompraResumen crear(
+            Long tiendaId, Long proveedorId, List<NuevaLineaCompra> lineas, String correlationId) {
+        String clave = ClavesIdempotencia.normalizar(correlationId);
         List<LineaCompra> lineasDominio = lineas.stream()
                 .map(l -> LineaCompra.nueva(l.productoId(), l.cantidad(), l.costoUnitario()))
                 .toList();
-        Compra compra = Compra.nueva(proveedorId, tiendaId, lineasDominio);
-        return toResumen(compraRepository.save(compra));
+        if (clave != null) {
+            Optional<Compra> existente = compraRepository.findByTiendaIdAndCorrelationId(tiendaId, clave);
+            if (existente.isPresent()) {
+                return reintentoIdempotente(existente.get(), proveedorId, lineasDominio);
+            }
+        }
+        Compra compra = Compra.nueva(proveedorId, tiendaId, lineasDominio, clave);
+        try {
+            return toResumen(compraRepository.save(compra));
+        } catch (ReferenciaInvalidaException e) {
+            // El adaptador traduce igual una FK inválida que el choque con la
+            // restricción única: si la compra con esa clave ya existe, era la carrera.
+            if (clave != null) {
+                Optional<Compra> existente = compraRepository.findByTiendaIdAndCorrelationId(tiendaId, clave);
+                if (existente.isPresent()) {
+                    return reintentoIdempotente(existente.get(), proveedorId, lineasDominio);
+                }
+            }
+            throw e;
+        }
+    }
+
+    private CompraResumen reintentoIdempotente(Compra existente, Long proveedorId, List<LineaCompra> lineas) {
+        if (!existente.coincideCon(proveedorId, lineas)) {
+            throw new ClaveIdempotenciaReutilizadaException(existente.getCorrelationId(), "una compra");
+        }
+        return toResumen(existente);
     }
 
     @Override

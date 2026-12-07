@@ -11,8 +11,11 @@ class CuentasPorPagarService {
     })
   }
 
-  registrarPago(tiendaId: number, id: number, monto: string) {
-    return apiClient.post<CuentaPorPagar>(API_ENDPOINTS.cuentasPorPagar.pagos(tiendaId, id), { monto })
+  registrarPago(tiendaId: number, id: number, monto: string, correlationId: string) {
+    return apiClient.post<CuentaPorPagar>(API_ENDPOINTS.cuentasPorPagar.pagos(tiendaId, id), {
+      monto,
+      correlationId,
+    })
   }
 
   anular(tiendaId: number, id: number) {

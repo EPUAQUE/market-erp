@@ -16,7 +16,7 @@ public class CuentaPorPagarEntityMapper {
 
     public CuentaPorPagar toDomain(CuentaPorPagarEntity entity) {
         List<Pago> pagos = entity.getPagos().stream()
-                .map(p -> new Pago(p.getId(), p.getFecha(), p.getMonto()))
+                .map(p -> new Pago(p.getId(), p.getFecha(), p.getMonto(), p.getCorrelationId()))
                 .toList();
         return new CuentaPorPagar(
                 entity.getId(), entity.getCompraId(), entity.getProveedorId(), entity.getTiendaId(),
@@ -30,7 +30,7 @@ public class CuentaPorPagarEntityMapper {
                 domain.getFechaEmision(), domain.getFechaVencimiento(), domain.getMontoOriginal(),
                 domain.getSaldoPendiente(), domain.getEstado());
         List<PagoEntity> pagos = domain.getPagos().stream()
-                .map(p -> new PagoEntity(p.getId(), entity, p.getFecha(), p.getMonto()))
+                .map(p -> new PagoEntity(p.getId(), entity, p.getFecha(), p.getMonto(), p.getCorrelationId()))
                 .toList();
         entity.getPagos().addAll(pagos);
         return entity;

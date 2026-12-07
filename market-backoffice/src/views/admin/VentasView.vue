@@ -189,7 +189,11 @@ function quitarLinea(index: number) {
   if (form.value.lineas.length > 1) form.value.lineas.splice(index, 1)
 }
 
+// Clave de idempotencia: una por formulario abierto, no por clic (ver useVentas.crear).
+const correlationId = ref('')
+
 function abrirCrear() {
+  correlationId.value = crypto.randomUUID()
   const consumidorFinal = clientes.value.find((c) => c.nombre === 'Consumidor Final')
   form.value = {
     clienteId: consumidorFinal ? String(consumidorFinal.id) : '',
@@ -227,6 +231,7 @@ async function onSubmit() {
       precioUnitario: l.precioUnitario,
     })),
     form.value.metodoPago,
+    correlationId.value,
   )
   if (ok) showForm.value = false
 }

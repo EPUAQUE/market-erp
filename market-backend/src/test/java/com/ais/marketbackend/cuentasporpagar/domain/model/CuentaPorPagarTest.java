@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ais.marketbackend.cuentasporpagar.domain.exception.CuentaConPagosException;
 import com.ais.marketbackend.cuentasporpagar.domain.exception.EstadoCuentaPorPagarInvalidoException;
 import com.ais.marketbackend.cuentasporpagar.domain.exception.PagoExcedeSaldoException;
+import com.ais.marketbackend.shared.exceptions.ClaveIdempotenciaReutilizadaException;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
@@ -81,5 +82,25 @@ class CuentaPorPagarTest {
         cuenta.anular();
 
         assertThatThrownBy(cuenta::anular).isInstanceOf(EstadoCuentaPorPagarInvalidoException.class);
+    }
+
+    @Test
+    void mismoCorrelationIdNoRegistraElPagoDosVeces() {
+        CuentaPorPagar cuenta = CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00"));
+
+        assertThat(cuenta.registrarPago(new BigDecimal("100.00"), "k1")).isTrue();
+        assertThat(cuenta.registrarPago(new BigDecimal("100.00"), "k1")).isFalse();
+
+        assertThat(cuenta.getPagos()).hasSize(1);
+        assertThat(cuenta.getEstado()).isEqualTo(EstadoCuentaPorPagar.PAGADA);
+    }
+
+    @Test
+    void mismoCorrelationIdConOtroMontoEsRechazado() {
+        CuentaPorPagar cuenta = CuentaPorPagar.nueva(1L, 2L, 3L, new BigDecimal("100.00"));
+        cuenta.registrarPago(new BigDecimal("40.00"), "k1");
+
+        assertThatThrownBy(() -> cuenta.registrarPago(new BigDecimal("41.00"), "k1"))
+                .isInstanceOf(ClaveIdempotenciaReutilizadaException.class);
     }
 }

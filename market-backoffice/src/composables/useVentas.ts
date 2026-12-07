@@ -55,13 +55,16 @@ export function useVentas() {
     clienteId: number,
     lineas: DatosLineaVenta[],
     metodoPago: MetodoPago,
+    correlationId: string,
   ): Promise<boolean> {
+    if (saveLoading.value) return false
     saveLoading.value = true
     saveError.value = null
     try {
-      // Fase 2 (PLAN_MEJORAS.md): obligatorio para todo cliente HTTP — una clave nueva
-      // por intento evita que un reintento manual tras un error de red duplique la venta.
-      await ventasService.crear(tiendaId, clienteId, lineas, metodoPago, crypto.randomUUID())
+      // La clave la genera la vista UNA vez por formulario (abrirCrear): si el
+      // servidor guardó la venta pero la respuesta se perdió, pulsar "Crear" otra vez
+      // reenvía la misma clave y el backend devuelve la venta ya creada.
+      await ventasService.crear(tiendaId, clienteId, lineas, metodoPago, correlationId)
       await recargar()
       return true
     } catch (error) {

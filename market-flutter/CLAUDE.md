@@ -2132,3 +2132,32 @@ actual (`GET /inventario/tiendas/{t}/productos/{p}`) y "Unidades a agregar"
 `AJUSTE_POSITIVO` con las mismas validaciones que la existencia inicial.
 Solo suma (decisión del cliente); corregir hacia abajo queda fuera. Requiere
 `INVENTARIO_AJUSTAR`. Mercadería con factura sigue siendo una compra.
+
+## Firma del APK release
+
+The release build is signed with the app's own key, never the debug key (the debug
+key is the same on every SDK install, so anyone could sign a fake update with it).
+`android/app/build.gradle.kts` reads `android/key.properties`, which is gitignored
+together with `*.jks`/`*.keystore`:
+
+```properties
+storeFile=C:/ruta/segura/inven365-release.jks
+storePassword=...
+keyAlias=inven365
+keyPassword=...
+```
+
+- Without `key.properties`, any Gradle task whose name contains `Release`
+  (`flutter build apk`, `flutter build appbundle`, `flutter run --release`) fails on
+  purpose with "Falta android/key.properties". Debug and profile builds don't need it.
+- Create the key once:
+  `keytool -genkeypair -keystore inven365-release.jks -alias inven365 -keyalg RSA -keysize 2048 -validity 10000`.
+  Keep the `.jks` and its passwords outside the repo, with a backup. If it is lost,
+  installed devices can't receive updates without uninstalling the app.
+- Switching from the old debug-signed APK to this key needs one uninstall on each
+  device (Android rejects an update signed with a different key). Uninstalling erases
+  the local database, so sync pending sales/cobros before uninstalling.
+- `AndroidManifest.xml` sets `allowBackup="false"`, `fullBackupContent="false"` and
+  `dataExtractionRules` (`res/xml/data_extraction_rules.xml`, Android 12+ device-to-device
+  transfer): the local database holds the session and unsynced sales, so it must not be
+  copied to the cloud or to another device.

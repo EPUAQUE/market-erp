@@ -93,7 +93,7 @@ class CuentaPorCobrarServiceImplTest {
         CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.TARJETA);
+        cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.TARJETA, null);
 
         org.mockito.Mockito.verifyNoInteractions(cajaService);
     }
@@ -106,7 +106,7 @@ class CuentaPorCobrarServiceImplTest {
                 .thenThrow(new CajaNoAbiertaParaEfectivoException(3L));
 
         assertThatThrownBy(
-                        () -> cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO))
+                        () -> cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, null))
                 .isInstanceOf(CajaNoAbiertaParaEfectivoException.class);
     }
 

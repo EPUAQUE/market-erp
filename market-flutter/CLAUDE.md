@@ -2132,6 +2132,26 @@ actual (`GET /inventario/tiendas/{t}/productos/{p}`) y "Unidades a agregar"
 Solo suma (decisión del cliente); corregir hacia abajo queda fuera. Requiere
 `INVENTARIO_AJUSTAR`. Mercadería con factura sigue siendo una compra.
 
+### Cola offline: drenado al arrancar y reintento periódico — built 2026-12-07
+
+Hallazgo de la auditoría: `SyncEngineNotifier` solo drenaba en la transición
+"backend caído → disponible". Al abrir la app con red ya disponible, o tras un
+fallo pasajero con la red estable, nada volvía a intentar la cola (ventas sin
+subir por horas y el logout bloqueado). Ahora:
+- drena al construirse si el backend ya responde;
+- `Timer.periodic` (`intervaloReintento`, 1 min) reintenta mientras el backend
+  responda; sin pendientes reales (los marcados con error no cuentan) no pasa
+  por "Sincronizando", para no hacer parpadear el indicador;
+- `ApiException.esTransitorio` (red, 401, 408, 429, 502, 503, 504) detiene la
+  cola sin marcar error — antes un despliegue del backend dejaba todas las
+  ventas "con error" para reintentar a mano. Un 500 sí se marca;
+- un error inesperado durante el drenado ya no deja el indicador pegado en
+  "Sincronizando".
+Cobros y pagos sueltos (`RegistrarAbonoSheet`/`RegistrarPagoSheet`) mandan un
+`correlationId` por hoja abierta (backend idempotente desde PR #58).
+Tests: `test/core/sync/sync_engine_reintento_test.dart` (usa `fake_async`,
+nueva dev_dependency). Sin probar en dispositivo.
+
 ### Venta por peso (libras / onzas) — built 2026-12-07
 
 Productos cuya unidad de medida tiene `permiteFraccion` (backend, sembrada

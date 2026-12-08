@@ -61,7 +61,10 @@ services:
       # el origin que el navegador manda es siempre https://${DOMAIN}, sin
       # importar si pidió "/" (backoffice) o "/api/..." (este backend).
       CORS_ALLOWED_ORIGINS: https://${DOMAIN}
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES}
+      # Red interna de Docker: Caddy es el único que llega al backend (el puerto
+      # 8080 solo escucha en 127.0.0.1). Sin esto el rate limit de login veía
+      # siempre la IP de Caddy y un usuario bloqueaba el login de todos.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
       SEED_ENABLED: ${SEED_ENABLED:-false}
       SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}

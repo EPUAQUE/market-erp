@@ -9,10 +9,14 @@ import com.ais.marketbackend.ventas.application.services.interfaces.VentaDescart
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -36,6 +40,19 @@ class VentaDescartadaOfflineIT {
     private VentaDescartadaOfflineService service;
     @Autowired
     private AuditoriaService auditoriaService;
+
+    // El listado exige alcance de tienda (AutorizacionTiendaService): se simula el
+    // admin sembrado por AdminUserSeeder (perfil test), como en CajaConcurrenciaIT.
+    @BeforeEach
+    void autenticar() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("admin", null, List.of()));
+    }
+
+    @AfterEach
+    void limpiar() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     void elMismoDescarteEnviadoDosVecesQuedaUnaSolaVez() {

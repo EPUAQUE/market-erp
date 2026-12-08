@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../productos/application/catalogo_provider.dart';
 import '../../productos/data/producto_catalogo.dart';
+import '../../ventas/domain/peso.dart';
 import '../../ventas/presentation/barcode_scanner_screen.dart';
 import '../application/inventario_ingresos_provider.dart';
 import '../data/ingreso_producto.dart';
@@ -36,6 +37,22 @@ class _InventarioIngresosScreenState
     _codigoController.dispose();
     super.dispose();
   }
+
+  bool get _porPeso => _producto?.permiteFraccion ?? false;
+
+  /// "24 unid." en productos por unidad; "12.5 lb" en los que se compran
+  /// por peso (Libra).
+  String _textoCantidad(IngresoProducto ingreso) => _porPeso
+      ? formatearCantidad(
+          ingreso.cantidad,
+          permiteFraccion: true,
+          unidadAbreviacion: _producto!.unidadAbreviacion ?? 'lb',
+        )
+      : '${ingreso.cantidad} unid.';
+
+  String _textoCosto(IngresoProducto ingreso) => _porPeso
+      ? 'Q ${ingreso.costoUnitario} por ${_producto!.unidadAbreviacion ?? 'lb'}'
+      : 'Q ${ingreso.costoUnitario} c/u';
 
   Future<void> _buscar(int tiendaId, String codigo) async {
     final codigoLimpio = codigo.trim();
@@ -222,14 +239,14 @@ class _InventarioIngresosScreenState
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(
-                                  'Q ${ingreso.costoUnitario} c/u',
+                                  _textoCosto(ingreso),
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     color: colors.primary,
                                   ),
                                 ),
                                 Text(
-                                  '${ingreso.cantidad} unid.',
+                                  _textoCantidad(ingreso),
                                   style: const TextStyle(
                                     color: Colors.black54,
                                     fontSize: 12,

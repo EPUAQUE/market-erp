@@ -59,7 +59,7 @@ class UnidadMedidaServiceImplTest {
 
     @Test
     void actualizarModificaLaUnidadExistente() {
-        UnidadMedida unidad = UnidadMedida.nueva("Kilogramo", "kg");
+        UnidadMedida unidad = UnidadMedida.nueva("Kilogramo", "kg", false);
         when(unidadMedidaRepository.findById(1L)).thenReturn(Optional.of(unidad));
 
         UnidadMedidaResumen resumen = unidadMedidaService.actualizar(1L, "Kilogramos", "Kg.");
@@ -69,15 +69,35 @@ class UnidadMedidaServiceImplTest {
     }
 
     @Test
+    void actualizarSinPermiteFraccionConservaElValorActual() {
+        UnidadMedida libra = UnidadMedida.nueva("Libra", "lb", true);
+        when(unidadMedidaRepository.findById(1L)).thenReturn(Optional.of(libra));
+
+        UnidadMedidaResumen resumen = unidadMedidaService.actualizar(1L, "Libras", "lb", null);
+
+        assertThat(resumen.permiteFraccion()).isTrue();
+    }
+
+    @Test
+    void actualizarPuedeApagarLaFraccion() {
+        UnidadMedida libra = UnidadMedida.nueva("Libra", "lb", true);
+        when(unidadMedidaRepository.findById(1L)).thenReturn(Optional.of(libra));
+
+        UnidadMedidaResumen resumen = unidadMedidaService.actualizar(1L, "Libra", "lb", false);
+
+        assertThat(resumen.permiteFraccion()).isFalse();
+    }
+
+    @Test
     void listarMapeaTodasLasUnidades() {
-        when(unidadMedidaRepository.findAll()).thenReturn(java.util.List.of(UnidadMedida.nueva("Kilogramo", "kg")));
+        when(unidadMedidaRepository.findAll()).thenReturn(java.util.List.of(UnidadMedida.nueva("Kilogramo", "kg", false)));
 
         assertThat(unidadMedidaService.listar()).hasSize(1);
     }
 
     @Test
     void activarYDesactivarDelegaEnElAgregado() {
-        UnidadMedida unidad = UnidadMedida.nueva("Kilogramo", "kg");
+        UnidadMedida unidad = UnidadMedida.nueva("Kilogramo", "kg", false);
         when(unidadMedidaRepository.findById(1L)).thenReturn(Optional.of(unidad));
 
         unidadMedidaService.desactivar(1L);

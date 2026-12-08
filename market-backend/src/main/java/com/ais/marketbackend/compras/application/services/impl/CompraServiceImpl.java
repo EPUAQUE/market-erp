@@ -12,6 +12,7 @@ import com.ais.marketbackend.compras.domain.repository.CompraRepository;
 import com.ais.marketbackend.cuentasporpagar.application.services.interfaces.CuentaPorPagarService;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
+import com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService;
 import com.ais.marketbackend.shared.api.ClavesIdempotencia;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ClaveIdempotenciaReutilizadaException;
@@ -36,13 +37,15 @@ public class CompraServiceImpl implements CompraService {
     private final CompraRepository compraRepository;
     private final InventarioService inventarioService;
     private final CuentaPorPagarService cuentaPorPagarService;
+    private final CantidadProductoService cantidadProductoService;
 
     public CompraServiceImpl(
             CompraRepository compraRepository, InventarioService inventarioService,
-            CuentaPorPagarService cuentaPorPagarService) {
+            CuentaPorPagarService cuentaPorPagarService, CantidadProductoService cantidadProductoService) {
         this.compraRepository = compraRepository;
         this.inventarioService = inventarioService;
         this.cuentaPorPagarService = cuentaPorPagarService;
+        this.cantidadProductoService = cantidadProductoService;
     }
 
     /**
@@ -55,6 +58,7 @@ public class CompraServiceImpl implements CompraService {
     @Auditable(accion = "COMPRA_CREADA", entidad = "COMPRA", tiendaIdParam = "tiendaId", entidadIdFromReturn = true)
     public CompraResumen crear(
             Long tiendaId, Long proveedorId, List<NuevaLineaCompra> lineas, String correlationId) {
+        lineas.forEach(l -> cantidadProductoService.validarCantidad(l.productoId(), l.cantidad()));
         String clave = ClavesIdempotencia.normalizar(correlationId);
         List<LineaCompra> lineasDominio = lineas.stream()
                 .map(l -> LineaCompra.nueva(l.productoId(), l.cantidad(), l.costoUnitario()))

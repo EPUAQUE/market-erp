@@ -34,6 +34,13 @@ import '../network/api_exception.dart';
 class SyncEngineNotifier extends Notifier<EstadoConexion> {
   bool _drenando = false;
 
+  /// Cada cuánto se reintenta la cola mientras haya pendientes y el backend
+  /// responda. Antes solo se drenaba en la transición caído→disponible: una
+  /// venta que fallaba por timeout con la red estable (o que quedó en la cola
+  /// al cerrar la app) no se volvía a intentar hasta el próximo corte de red —
+  /// horas sin subir y el vendedor sin poder cerrar sesión.
+  static const intervaloReintento = Duration(minutes: 1);
+
   @override
   EstadoConexion build() {
     // Escucha alcanzabilidad real del backend, no solo la interfaz de red:
@@ -49,20 +56,36 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
         state = EstadoConexion.sinConexion;
       }
     });
+
+    final temporizador = Timer.periodic(intervaloReintento, (_) {
+      if (ref.read(backendAlcanzableProvider).value == true) {
+        unawaited(_drenarCola());
+      }
+    });
+    ref.onDispose(temporizador.cancel);
+
     final actual = ref.read(backendAlcanzableProvider).value ?? false;
+    if (actual) {
+      // Al abrir la app con red ya disponible no hay transición que escuchar:
+      // sin esto, lo que quedó en cola de la sesión anterior esperaba a un
+      // corte y reconexión para subir.
+      Future.microtask(_drenarCola);
+    }
     return actual ? EstadoConexion.conectado : EstadoConexion.sinConexion;
   }
 
   Future<void> _drenarCola() async {
     if (_drenando) return;
     _drenando = true;
-    state = EstadoConexion.sincronizando;
     try {
       final store = await ref.read(localStoreProvider.future);
-      if (!store.disponible) {
+      if (!store.disponible || !await _hayPendientes(store)) {
+        // Sin nada que subir no se pasa por "Sincronizando": el reintento
+        // periódico haría parpadear el indicador cada minuto.
         state = EstadoConexion.conectado;
         return;
       }
+      state = EstadoConexion.sincronizando;
       final clientesPendientes = await store.listarClientesPendientes();
       for (final cliente in clientesPendientes) {
         final exito = await _sincronizarCliente(store, cliente);
@@ -89,10 +112,24 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
       await store.limpiarClientesPendientesSincronizadosSinReferencia();
 
       state = EstadoConexion.conectado;
+    } catch (_) {
+      // Un error inesperado (Isar, bug) dejaba el indicador pegado en
+      // "Sincronizando". Lo pendiente sigue en la cola; el próximo ciclo
+      // periódico lo vuelve a intentar.
+      state = EstadoConexion.conectado;
     } finally {
       _drenando = false;
       ref.invalidate(pendientesConErrorProvider);
+      ref.invalidate(pendientesSincronizarProvider);
     }
+  }
+
+  /// Solo lo que de verdad se va a intentar: los `contar*` incluyen los ítems
+  /// marcados con error, que el drenado salta (esperan REINTENTAR a mano).
+  Future<bool> _hayPendientes(LocalStore store) async {
+    return (await store.listarClientesPendientes()).isNotEmpty ||
+        (await store.listarVentasPendientes()).isNotEmpty ||
+        (await store.listarMovimientosCajaPendientes()).isNotEmpty;
   }
 
   /// Limpia `mensajeError` del ítem y dispara un drenado inmediato — no hace
@@ -163,7 +200,7 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
         correlationId: venta.correlationId,
       );
     } on ApiException catch (error) {
-      if (error.isNetworkError) return false;
+      if (error.esTransitorio) return false;
       await store.marcarVentaPendienteConError(venta.id, error.message);
       return true;
     }
@@ -177,7 +214,7 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
       // CREDITO no tiene pago inmediato.
       await ventaApi.completar(tiendaId: venta.tiendaId, ventaId: creada.id);
     } on ApiException catch (error) {
-      if (error.isNetworkError) return false;
+      if (error.esTransitorio) return false;
       if (error.code == 'ESTADO_VENTA_INVALIDO' &&
           await ventaYaQuedoCompletada(
             ventaApi,
@@ -262,7 +299,7 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
       await store.marcarClientePendienteSincronizado(cliente.id, creado.id);
       return true;
     } on ApiException catch (error) {
-      if (error.isNetworkError) return false;
+      if (error.esTransitorio) return false;
       await store.marcarClientePendienteConError(cliente.id, error.message);
       return true;
     }
@@ -286,7 +323,7 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
       await store.eliminarMovimientoCajaPendiente(movimiento.id);
       return true;
     } on ApiException catch (error) {
-      if (error.isNetworkError) return false;
+      if (error.esTransitorio) return false;
       await store.marcarMovimientoCajaPendienteConError(
         movimiento.id,
         error.message,
@@ -376,10 +413,8 @@ final pendientesConErrorProvider = FutureProvider<List<ItemPendienteConError>>((
   return items;
 });
 
-Decimal _totalVenta(VentaPendienteLocal venta) => venta.lineas.fold(
-  Decimal.zero,
-  (total, linea) => total + linea.precioUnitario * linea.cantidad.toDecimal(),
-);
+Decimal _totalVenta(VentaPendienteLocal venta) =>
+    venta.lineas.fold(Decimal.zero, (total, linea) => total + linea.subtotal);
 
 /// Desenlaces posibles de resolver el cliente pendiente de una venta offline
 /// — ver `SyncEngineNotifier._resolverClientePendiente`.

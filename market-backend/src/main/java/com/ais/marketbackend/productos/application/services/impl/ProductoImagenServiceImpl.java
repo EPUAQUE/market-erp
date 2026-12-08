@@ -42,7 +42,10 @@ public class ProductoImagenServiceImpl implements ProductoImagenService {
     @Override
     @Transactional
     public List<ImagenProducto> agregar(Long productoId, String url) {
-        Producto producto = producto(productoId);
+        // Con bloqueo: dos subidas simultáneas leerían el mismo conteo y ambas
+        // pasarían el límite de MAX_IMAGENES.
+        Producto producto = productoRepository.findByIdConBloqueo(productoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + productoId));
         if (producto.getImagenUrl() == null) {
             producto.actualizarImagen(url);
             return galeria(productoRepository.save(producto));

@@ -50,10 +50,10 @@ public class CompraEntity {
     @Column(name = "estado", nullable = false, length = 20)
     private EstadoCompra estado;
 
-    @OneToMany(mappedBy = "compra", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Column(name = "correlation_id", length = 100)
     private String correlationId;
 
+    @OneToMany(mappedBy = "compra", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<LineaCompraEntity> lineas = new ArrayList<>();
 
     public CompraEntity(Long id, Long proveedorId, Long tiendaId, Instant fecha, EstadoCompra estado) {

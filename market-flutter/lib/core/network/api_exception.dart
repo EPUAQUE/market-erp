@@ -44,6 +44,22 @@ class ApiException implements Exception {
 
   bool get isUnauthorized => status == 401;
 
+  /// Falla que probablemente se arregla sola al reintentar más tarde: sin red,
+  /// backend reiniciándose o detrás de un proxy que aún no lo ve (502/503/504),
+  /// timeout (408), rate limit (429) o sesión vencida que el refresh no pudo
+  /// renovar en ese momento (401). La cola offline NO marca estos como error
+  /// permanente: durante un despliegue todas las ventas quedaban "con error" y
+  /// había que reintentarlas a mano una por una. Un 500 sí se marca (puede ser
+  /// un bug del ítem y bloquearía la cola para siempre).
+  bool get esTransitorio =>
+      isNetworkError ||
+      status == 401 ||
+      status == 408 ||
+      status == 429 ||
+      status == 502 ||
+      status == 503 ||
+      status == 504;
+
   /// Conexión que se cortó DESPUÉS de abrirse — típicamente una conexión
   /// persistente que Android o la red móvil cerraron mientras la app estaba
   /// en segundo plano, reutilizada en la primera petición al volver. Dio solo

@@ -32,6 +32,7 @@ const tiendaId = ref<number | null>(null)
 const ventaIdEmitir = ref('')
 const anulandoId = ref<number | null>(null)
 const motivoAnular = ref('')
+const anulacionEnCurso = ref(false)
 
 const ETIQUETAS_ESTADO: Record<string, string> = {
   PENDIENTE: 'Pendiente',
@@ -97,8 +98,13 @@ function abrirAnular(documento: DocumentoFel) {
 }
 
 async function onAnular(documento: DocumentoFel) {
-  if (tiendaId.value === null || !motivoAnular.value) return
-  await anular(tiendaId.value, documento, motivoAnular.value)
+  if (tiendaId.value === null || !motivoAnular.value || anulacionEnCurso.value) return
+  anulacionEnCurso.value = true
+  try {
+    await anular(tiendaId.value, documento, motivoAnular.value)
+  } finally {
+    anulacionEnCurso.value = false
+  }
   anulandoId.value = null
 }
 
@@ -290,9 +296,10 @@ onMounted(async () => {
                   </div>
                   <button
                     type="submit"
-                    class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white"
+                    class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                    :disabled="anulacionEnCurso"
                   >
-                    Confirmar anulación
+                    {{ anulacionEnCurso ? 'Anulando…' : 'Confirmar anulación' }}
                   </button>
                 </form>
               </td>

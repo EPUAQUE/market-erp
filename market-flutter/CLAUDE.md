@@ -2049,8 +2049,7 @@ variante soportada por todas las ESC/POS), `generarEtiquetas` con corte por
 copia (máx. 50). Se imprime al guardar (campo de copias, 1 por defecto si el
 código es generado) o desde "Imprimir etiqueta" en un producto existente.
 Fallo de impresión nunca afecta el alta. Sin verificar con la SAT real.
-Limitación vigente: ventas/compras/inventario solo aceptan cantidades
-enteras — frutas/verduras por unidad o presentación fija, no por peso.
+Venta por peso: ver "Venta por peso (libras / onzas)" más abajo.
 
 ### Texto de la foto (OCR en el dispositivo) — built 2026-11-28
 
@@ -2132,3 +2131,42 @@ actual (`GET /inventario/tiendas/{t}/productos/{p}`) y "Unidades a agregar"
 `AJUSTE_POSITIVO` con las mismas validaciones que la existencia inicial.
 Solo suma (decisión del cliente); corregir hacia abajo queda fuera. Requiere
 `INVENTARIO_AJUSTAR`. Mercadería con factura sigue siendo una compra.
+
+### Cola offline: drenado al arrancar y reintento periódico — built 2026-12-07
+
+Hallazgo de la auditoría: `SyncEngineNotifier` solo drenaba en la transición
+"backend caído → disponible". Al abrir la app con red ya disponible, o tras un
+fallo pasajero con la red estable, nada volvía a intentar la cola (ventas sin
+subir por horas y el logout bloqueado). Ahora:
+- drena al construirse si el backend ya responde;
+- `Timer.periodic` (`intervaloReintento`, 1 min) reintenta mientras el backend
+  responda; sin pendientes reales (los marcados con error no cuentan) no pasa
+  por "Sincronizando", para no hacer parpadear el indicador;
+- `ApiException.esTransitorio` (red, 401, 408, 429, 502, 503, 504) detiene la
+  cola sin marcar error — antes un despliegue del backend dejaba todas las
+  ventas "con error" para reintentar a mano. Un 500 sí se marca;
+- un error inesperado durante el drenado ya no deja el indicador pegado en
+  "Sincronizando".
+Cobros y pagos sueltos (`RegistrarAbonoSheet`/`RegistrarPagoSheet`) mandan un
+`correlationId` por hoja abierta (backend idempotente desde PR #58).
+Tests: `test/core/sync/sync_engine_reintento_test.dart` (usa `fake_async`,
+nueva dev_dependency). Sin probar en dispositivo.
+
+### Venta por peso (libras / onzas) — built 2026-12-07
+
+Productos cuya unidad de medida tiene `permiteFraccion` (backend, sembrada
+Libra/`lb`) se venden por peso. `GET /productos` trae `permiteFraccion` y
+`unidadAbreviacion` por producto (no hace falta `/unidades-medida`, que
+CAJERO no puede leer); se guardan en el catálogo offline (campos Isar
+nullables, aditivos, sin subir `esquemaLocalVersionActual`).
+`LineaCarrito.cantidad` es ahora `Decimal` (antes `int`); productos por
+unidad siguen sumando de 1 en 1. Tocar un producto por peso abre
+`pedirPeso` (`ventas/presentation/dialogo_peso.dart`): el cajero escribe
+libras u onzas (botones ¼, ½, 1, 2 lb); las onzas se convierten a libras
+(`ventas/domain/peso.dart`, 4 decimales, como `NUMERIC(12,4)` del
+backend) — precio e inventario siempre en libras. En el carrito la línea
+muestra "0.25 lb" (tocar para cambiar el peso) y un botón quitar en vez de
+±1. Subtotal redondeado a centavos por línea, igual que
+`LineaVenta.subtotal()` del backend. Ticket: "0.25 lb x Q 7.25";
+"Artículos" cuenta 1 por línea de peso. Ventas viejas en cola con cantidad
+entera siguen leyéndose (`Decimal.parse`). Sin click-test en dispositivo.

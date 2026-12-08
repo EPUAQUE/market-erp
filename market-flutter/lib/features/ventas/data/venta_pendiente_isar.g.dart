@@ -1672,15 +1672,25 @@ const LineaCarritoIsarSchema = Schema(
       type: IsarType.string,
     ),
     r'nombre': PropertySchema(id: 1, name: r'nombre', type: IsarType.string),
-    r'precioUnitario': PropertySchema(
+    r'permiteFraccion': PropertySchema(
       id: 2,
+      name: r'permiteFraccion',
+      type: IsarType.bool,
+    ),
+    r'precioUnitario': PropertySchema(
+      id: 3,
       name: r'precioUnitario',
       type: IsarType.string,
     ),
     r'productoId': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'productoId',
       type: IsarType.long,
+    ),
+    r'unidadAbreviacion': PropertySchema(
+      id: 5,
+      name: r'unidadAbreviacion',
+      type: IsarType.string,
     ),
   },
 
@@ -1699,6 +1709,12 @@ int _lineaCarritoIsarEstimateSize(
   bytesCount += 3 + object.cantidad.length * 3;
   bytesCount += 3 + object.nombre.length * 3;
   bytesCount += 3 + object.precioUnitario.length * 3;
+  {
+    final value = object.unidadAbreviacion;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -1710,8 +1726,10 @@ void _lineaCarritoIsarSerialize(
 ) {
   writer.writeString(offsets[0], object.cantidad);
   writer.writeString(offsets[1], object.nombre);
-  writer.writeString(offsets[2], object.precioUnitario);
-  writer.writeLong(offsets[3], object.productoId);
+  writer.writeBool(offsets[2], object.permiteFraccion);
+  writer.writeString(offsets[3], object.precioUnitario);
+  writer.writeLong(offsets[4], object.productoId);
+  writer.writeString(offsets[5], object.unidadAbreviacion);
 }
 
 LineaCarritoIsar _lineaCarritoIsarDeserialize(
@@ -1723,8 +1741,10 @@ LineaCarritoIsar _lineaCarritoIsarDeserialize(
   final object = LineaCarritoIsar();
   object.cantidad = reader.readString(offsets[0]);
   object.nombre = reader.readString(offsets[1]);
-  object.precioUnitario = reader.readString(offsets[2]);
-  object.productoId = reader.readLong(offsets[3]);
+  object.permiteFraccion = reader.readBoolOrNull(offsets[2]);
+  object.precioUnitario = reader.readString(offsets[3]);
+  object.productoId = reader.readLong(offsets[4]);
+  object.unidadAbreviacion = reader.readStringOrNull(offsets[5]);
   return object;
 }
 
@@ -1740,9 +1760,13 @@ P _lineaCarritoIsarDeserializeProp<P>(
     case 1:
       return (reader.readString(offset)) as P;
     case 2:
-      return (reader.readString(offset)) as P;
+      return (reader.readBoolOrNull(offset)) as P;
     case 3:
+      return (reader.readString(offset)) as P;
+    case 4:
       return (reader.readLong(offset)) as P;
+    case 5:
+      return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
@@ -2033,6 +2057,33 @@ extension LineaCarritoIsarQueryFilter
   }
 
   QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  permiteFraccionIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'permiteFraccion'),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  permiteFraccionIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'permiteFraccion'),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  permiteFraccionEqualTo(bool? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'permiteFraccion', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
   precioUnitarioEqualTo(String value, {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -2224,6 +2275,165 @@ extension LineaCarritoIsarQueryFilter
           upper: upper,
           includeUpper: includeUpper,
         ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'unidadAbreviacion'),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'unidadAbreviacion'),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'unidadAbreviacion',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'unidadAbreviacion',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'unidadAbreviacion', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<LineaCarritoIsar, LineaCarritoIsar, QAfterFilterCondition>
+  unidadAbreviacionIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'unidadAbreviacion', value: ''),
       );
     });
   }

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Venta por peso (dic 2026): el cliente ahora vende a granel (tomate, papa,
+         pasas, granos) por libra. Revierte en parte inventario/003-cantidad-entera.xml: la cantidad
+         vuelve a admitir decimales, ahora 4 (1 oz = 0.0625 lb exacto). Ampliar la
+         escala no pierde datos. Que un producto pueda o no usar fracción lo decide
+         unidad_medida.permite_fraccion en la capa de aplicación, no la columna.
+         El rollback falla a propósito si ya hay cantidades fraccionarias, en vez
+         de redondearlas en silencio. -->
+    <changeSet id="inventario-006-cantidad-fraccionaria" author="market-backend">
+        <sql>
+            ALTER TABLE movimiento_inventario ALTER COLUMN cantidad TYPE NUMERIC(12,4);
+            ALTER TABLE inventario ALTER COLUMN existencia_actual TYPE NUMERIC(12,4);
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM movimiento_inventario WHERE cantidad != TRUNC(cantidad))
+            OR EXISTS (SELECT 1 FROM inventario WHERE existencia_actual != TRUNC(existencia_actual)) THEN
+        RAISE EXCEPTION 'Hay cantidades fraccionarias en inventario; no se puede volver a enteros.';
+    END IF;
+    ALTER TABLE movimiento_inventario ALTER COLUMN cantidad TYPE NUMERIC(12,0);
+    ALTER TABLE inventario ALTER COLUMN existencia_actual TYPE NUMERIC(12,0);
+END
+$$;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -214,10 +215,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (tiendaIdsPermitidas.isEmpty()) {
             return usuarioRepository.findAll().stream().map(this::toResumen).toList();
         }
-        Set<Long> grupoIdsPermitidas = autorizacionTiendaService.grupoIdsPermitidas().orElse(Set.of());
-        Set<Long> usuarioIdsEnAlcance = new HashSet<>();
-        usuarioIdsEnAlcance.addAll(usuarioTiendaRepository.listarUsuarioIdsPorTiendas(tiendaIdsPermitidas.get()));
-        usuarioIdsEnAlcance.addAll(usuarioGrupoTiendaRepository.listarUsuarioIdsPorGrupos(grupoIdsPermitidas));
+        Set<Long> usuarioIdsEnAlcance = usuarioIdsEnAlcance(tiendaIdsPermitidas.get());
 
         return usuarioRepository.findAll().stream()
                 .filter(usuario -> usuarioIdsEnAlcance.contains(usuario.getId()))
@@ -248,6 +246,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     public String restablecerPassword(Long usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + usuarioId));
+        exigirUsuarioEnAlcance(usuarioId);
 
         String passwordTemporal = TemporaryPasswordGenerator.generar();
         usuario.restablecerConPasswordTemporal(passwordEncoder.encode(passwordTemporal));
@@ -263,6 +262,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     public void revocarSesiones(Long usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + usuarioId));
+        exigirUsuarioEnAlcance(usuarioId);
         usuario.revocarSesiones();
         usuarioRepository.save(usuario);
         refreshTokenRepository.revocarTodosDeUsuario(usuarioId);
@@ -275,6 +275,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResumen desactivar(Long usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + usuarioId));
+        exigirUsuarioEnAlcance(usuarioId);
         usuario.desactivar();
         Usuario guardado = usuarioRepository.save(usuario);
         refreshTokenRepository.revocarTodosDeUsuario(usuarioId);
@@ -289,6 +290,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResumen bloquear(Long usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + usuarioId));
+        exigirUsuarioEnAlcance(usuarioId);
         usuario.bloquear();
         Usuario guardado = usuarioRepository.save(usuario);
         refreshTokenRepository.revocarTodosDeUsuario(usuarioId);
@@ -303,12 +305,41 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResumen activar(Long usuarioId) {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado: " + usuarioId));
+        exigirUsuarioEnAlcance(usuarioId);
         usuario.activar();
         Usuario guardado = usuarioRepository.save(usuario);
         permisosEfectivosResolver.invalidar(usuarioId);
         auditPublisher.publicar(
                 TipoEventoAuditoria.USUARIO_ACTIVADO, UUID.randomUUID().toString(), "usuarioId=" + usuarioId);
         return toResumen(guardado);
+    }
+
+    private Set<Long> usuarioIdsEnAlcance(Set<Long> tiendaIdsPermitidas) {
+        Set<Long> grupoIdsPermitidas = autorizacionTiendaService.grupoIdsPermitidas().orElse(Set.of());
+        Set<Long> ids = new HashSet<>();
+        ids.addAll(usuarioTiendaRepository.listarUsuarioIdsPorTiendas(tiendaIdsPermitidas));
+        ids.addAll(usuarioGrupoTiendaRepository.listarUsuarioIdsPorGrupos(grupoIdsPermitidas));
+        return ids;
+    }
+
+    /**
+     * Restablecer contraseña, revocar sesiones y cambiar estado actúan sobre OTRO
+     * usuario: quien no tiene alcance global solo puede hacerlo con usuarios de sus
+     * tiendas o grupos (el mismo alcance que {@link #listar()}), y nunca con un
+     * usuario de alcance global (eso sería escalar privilegios: un encargado de
+     * tienda bloqueando o tomando la cuenta del administrador). Hoy estos permisos
+     * solo los tiene el ADMIN global; esto evita el problema si algún día se le
+     * dan a un rol de tienda.
+     */
+    private void exigirUsuarioEnAlcance(Long usuarioId) {
+        Optional<Set<Long>> tiendaIdsPermitidas = autorizacionTiendaService.tiendaIdsPermitidas();
+        if (tiendaIdsPermitidas.isEmpty()) {
+            return;
+        }
+        if (!usuarioIdsEnAlcance(tiendaIdsPermitidas.get()).contains(usuarioId)
+                || permisosEfectivosResolver.resolver(usuarioId).alcanceGlobal()) {
+            throw new AccessDeniedException("Usuario fuera de alcance: " + usuarioId);
+        }
     }
 
     private void exigirNoEscalaAlcanceGlobal(Rol rol) {

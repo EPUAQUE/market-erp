@@ -8,21 +8,30 @@ public class UnidadMedida {
     private String nombre;
     private String abreviacion;
     private EstadoUnidadMedida estado;
+    /**
+     * Si los productos con esta unidad se pueden vender, comprar, trasladar y
+     * ajustar en cantidades fraccionarias (p. ej. Libra: 0.25 lb). Las unidades
+     * que no lo permiten exigen cantidades enteras.
+     */
+    private boolean permiteFraccion;
 
-    public UnidadMedida(Long id, String nombre, String abreviacion, EstadoUnidadMedida estado) {
+    public UnidadMedida(
+            Long id, String nombre, String abreviacion, EstadoUnidadMedida estado, boolean permiteFraccion) {
         this.id = id;
         this.nombre = Objects.requireNonNull(nombre, "nombre");
         this.abreviacion = Objects.requireNonNull(abreviacion, "abreviacion");
         this.estado = Objects.requireNonNull(estado, "estado");
+        this.permiteFraccion = permiteFraccion;
     }
 
-    public static UnidadMedida nueva(String nombre, String abreviacion) {
-        return new UnidadMedida(null, nombre, abreviacion, EstadoUnidadMedida.ACTIVA);
+    public static UnidadMedida nueva(String nombre, String abreviacion, boolean permiteFraccion) {
+        return new UnidadMedida(null, nombre, abreviacion, EstadoUnidadMedida.ACTIVA, permiteFraccion);
     }
 
-    public void actualizar(String nombre, String abreviacion) {
+    public void actualizar(String nombre, String abreviacion, boolean permiteFraccion) {
         this.nombre = Objects.requireNonNull(nombre, "nombre");
         this.abreviacion = Objects.requireNonNull(abreviacion, "abreviacion");
+        this.permiteFraccion = permiteFraccion;
     }
 
     public void activar() {
@@ -47,5 +56,9 @@ public class UnidadMedida {
 
     public EstadoUnidadMedida getEstado() {
         return estado;
+    }
+
+    public boolean isPermiteFraccion() {
+        return permiteFraccion;
     }
 }

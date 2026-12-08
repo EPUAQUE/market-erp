@@ -1,5 +1,6 @@
 package com.ais.marketbackend.ventas.api.mappers;
 
+import com.ais.marketbackend.shared.api.Cantidades;
 import com.ais.marketbackend.ventas.api.dtos.responses.LineaVentaResponse;
 import com.ais.marketbackend.ventas.api.dtos.responses.VentaResponse;
 import com.ais.marketbackend.ventas.application.dtos.LineaVentaResumen;
@@ -29,7 +30,7 @@ public class VentaApiMapper {
         return LineaVentaResponse.builder()
                 .id(resumen.id())
                 .productoId(resumen.productoId())
-                .cantidad(toPlainString(resumen.cantidad()))
+                .cantidad(Cantidades.formatear(resumen.cantidad()))
                 .precioUnitario(toPlainString(resumen.precioUnitario()))
                 .build();
     }

@@ -62,6 +62,8 @@ const form = ref({
   unidadMedidaId: '' as number | '',
 })
 const imagenActualUrl = ref<string | null>(null)
+/** La galería está aplicando un cambio (ver GaleriaProducto, evento `ocupada`). */
+const galeriaOcupada = ref(false)
 const archivoImagen = ref<File | null>(null)
 const previewImagen = ref<string | null>(null)
 
@@ -173,6 +175,7 @@ function abrirCrear() {
     unidadMedidaId: '',
   }
   imagenActualUrl.value = null
+  galeriaOcupada.value = false
   resetImagenForm()
   showForm.value = true
 }
@@ -190,6 +193,7 @@ function abrirEditar(producto: Producto) {
     unidadMedidaId: producto.unidadMedidaId,
   }
   imagenActualUrl.value = producto.imagenUrl
+  galeriaOcupada.value = false
   resetImagenForm()
   showForm.value = true
 }
@@ -441,6 +445,7 @@ onMounted(async () => {
             :titulo="form.nombre"
             :puede-editar="permissions.can('PRODUCTOS_EDITAR')"
             @cambio="onGaleriaCambio"
+            @ocupada="galeriaOcupada = $event"
           />
           <div v-else class="space-y-1">
             <label class="text-sm font-medium">Imagen</label>
@@ -474,7 +479,7 @@ onMounted(async () => {
           </button>
           <button
             type="submit"
-            :disabled="saveLoading"
+            :disabled="saveLoading || galeriaOcupada"
             class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             {{ saveLoading ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Crear' }}

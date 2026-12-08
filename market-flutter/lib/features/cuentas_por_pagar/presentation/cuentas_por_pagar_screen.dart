@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/util/correlation_id.dart';
 import '../../../core/util/decimal_input.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../proveedores/application/proveedores_provider.dart';
@@ -279,6 +280,9 @@ class RegistrarPagoSheet extends ConsumerStatefulWidget {
 
 class _RegistrarPagoSheetState extends ConsumerState<RegistrarPagoSheet> {
   final _montoController = TextEditingController();
+  // Una clave por hoja abierta: reintentar tras un error de red reenvía la
+  // misma y el backend no registra el pago dos veces.
+  final _correlationId = nuevoCorrelationId();
   bool _guardando = false;
   String? _error;
 
@@ -311,6 +315,7 @@ class _RegistrarPagoSheetState extends ConsumerState<RegistrarPagoSheet> {
             tiendaId: widget.tiendaId,
             cuentaId: widget.cuenta.id,
             monto: monto,
+            correlationId: _correlationId,
           );
       ref.invalidate(cuentasPorPagarPendientesProvider(widget.tiendaId));
       if (mounted) Navigator.of(context).pop();

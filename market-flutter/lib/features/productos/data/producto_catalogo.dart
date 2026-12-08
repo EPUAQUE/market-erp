@@ -18,6 +18,8 @@ class ProductoCatalogo {
     required this.existenciaActual,
     required this.permitirVenta,
     required this.categoriaId,
+    this.permiteFraccion = false,
+    this.unidadAbreviacion,
   });
 
   final int productoId;
@@ -40,6 +42,14 @@ class ProductoCatalogo {
   /// resolver al armar el catálogo (ver `ProductosApi.listarCatalogo`) — en
   /// ese caso no se filtra por categoría, se muestra en "Todos".
   final int? categoriaId;
+
+  /// Venta por peso: la unidad del producto (p. ej. Libra) admite cantidades
+  /// con decimales. Viene de `GET /productos` (`permiteFraccion`); backends
+  /// sin ese campo dejan todo en `false`, es decir, por unidad entera.
+  final bool permiteFraccion;
+
+  /// Abreviación de la unidad (p. ej. "lb"), para mostrar "0.25 lb".
+  final String? unidadAbreviacion;
 
   bool get vendible => permitirVenta && existenciaActual > Decimal.zero;
 

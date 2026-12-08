@@ -17,6 +17,7 @@ import com.ais.marketbackend.seguridad.domain.exception.AsignacionMixtaNoPermiti
 import com.ais.marketbackend.seguridad.domain.exception.UsuarioDuplicadoException;
 import com.ais.marketbackend.seguridad.domain.model.EstadoUsuario;
 import com.ais.marketbackend.seguridad.domain.model.Rol;
+import com.ais.marketbackend.seguridad.domain.model.PermisosEfectivos;
 import com.ais.marketbackend.seguridad.domain.model.Usuario;
 import com.ais.marketbackend.seguridad.domain.model.UsuarioGrupoTienda;
 import com.ais.marketbackend.seguridad.domain.repository.RefreshTokenRepository;
@@ -49,6 +50,7 @@ class UsuarioServiceImplTest {
     private RefreshTokenRepository refreshTokenRepository;
     private PasswordEncoder passwordEncoder;
     private AutorizacionTiendaService autorizacionTiendaService;
+    private PermisosEfectivosResolver resolver;
     private UsuarioServiceImpl usuarioService;
 
     @BeforeEach
@@ -61,7 +63,7 @@ class UsuarioServiceImplTest {
         grupoTiendaRepository = mock(GrupoTiendaRepository.class);
         refreshTokenRepository = mock(RefreshTokenRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
-        PermisosEfectivosResolver resolver = mock(PermisosEfectivosResolver.class);
+        resolver = mock(PermisosEfectivosResolver.class);
         SecurityAuditPublisher auditPublisher = mock(SecurityAuditPublisher.class);
         autorizacionTiendaService = mock(AutorizacionTiendaService.class);
 
@@ -429,6 +431,54 @@ class UsuarioServiceImplTest {
 
         assertThatThrownBy(() -> usuarioService.desactivar(99L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private void solicitanteConAlcanceEnTienda(Long tiendaId, Set<Long> usuariosDeEsaTienda) {
+        when(autorizacionTiendaService.tiendaIdsPermitidas()).thenReturn(Optional.of(Set.of(tiendaId)));
+        when(autorizacionTiendaService.grupoIdsPermitidas()).thenReturn(Optional.of(Set.of()));
+        when(usuarioTiendaRepository.listarUsuarioIdsPorTiendas(Set.of(tiendaId))).thenReturn(List.copyOf(usuariosDeEsaTienda));
+        when(usuarioGrupoTiendaRepository.listarUsuarioIdsPorGrupos(Set.of())).thenReturn(List.of());
+    }
+
+    private PermisosEfectivos permisos(Long usuarioId, boolean alcanceGlobal) {
+        return new PermisosEfectivos(usuarioId, "u" + usuarioId, Set.of(), Set.of(), alcanceGlobal, Set.of());
+    }
+
+    @Test
+    void bloquearUsuarioFueraDeLasTiendasDelSolicitanteLanzaAccesoDenegadoSinTocarlo() {
+        Usuario usuario = Usuario.nuevo("ana", "hash");
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        solicitanteConAlcanceEnTienda(10L, Set.of(2L));
+
+        assertThatThrownBy(() -> usuarioService.bloquear(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        assertThat(usuario.getEstado()).isNotEqualTo(EstadoUsuario.BLOQUEADO);
+        verify(usuarioRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void restablecerPasswordDeUnUsuarioDeAlcanceGlobalDesdeUnaTiendaLanzaAccesoDenegado() {
+        Usuario admin = Usuario.nuevo("admin", "hash");
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(admin));
+        solicitanteConAlcanceEnTienda(10L, Set.of(1L));
+        when(resolver.resolver(1L)).thenReturn(permisos(1L, true));
+
+        assertThatThrownBy(() -> usuarioService.restablecerPassword(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(refreshTokenRepository, org.mockito.Mockito.never()).revocarTodosDeUsuario(any());
+    }
+
+    @Test
+    void desactivarUsuarioDeLaMismaTiendaSinAlcanceGlobalSePermite() {
+        Usuario usuario = Usuario.nuevo("ana", "hash");
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        solicitanteConAlcanceEnTienda(10L, Set.of(1L));
+        when(resolver.resolver(1L)).thenReturn(permisos(1L, false));
+
+        UsuarioResumen resumen = usuarioService.desactivar(1L);
+
+        assertThat(resumen.estado()).isEqualTo(EstadoUsuario.INACTIVO);
     }
 
     @Test

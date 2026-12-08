@@ -1,5 +1,6 @@
 package com.ais.marketbackend.compras.api.mappers;
 
+import com.ais.marketbackend.shared.api.Cantidades;
 import com.ais.marketbackend.compras.api.dtos.responses.CompraResponse;
 import com.ais.marketbackend.compras.api.dtos.responses.LineaCompraResponse;
 import com.ais.marketbackend.compras.application.dtos.CompraResumen;
@@ -27,7 +28,7 @@ public class CompraApiMapper {
         return LineaCompraResponse.builder()
                 .id(resumen.id())
                 .productoId(resumen.productoId())
-                .cantidad(toPlainString(resumen.cantidad()))
+                .cantidad(Cantidades.formatear(resumen.cantidad()))
                 .costoUnitario(toPlainString(resumen.costoUnitario()))
                 .build();
     }

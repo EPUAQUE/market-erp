@@ -82,11 +82,11 @@ class CredencialesHuella {
   final BovedaHuella _boveda;
   final AlmacenSinHuella _almacen;
 
-  static const usuarioKey = 'inven365-huella-usuario';
+  static const usuarioKey = 'inven365-huella-usuario'; // gitleaks:allow
 
   /// Donde las versiones anteriores guardaban la contraseña sin atarla a la
   /// huella. Se migra en el primer ingreso con huella y se borra.
-  static const passwordLegadoKey = 'inven365-huella-password';
+  static const passwordLegadoKey = 'inven365-huella-password'; // gitleaks:allow
 
   /// Sin pedir huella: solo para mostrar "Hola, usuario".
   Future<String?> leerUsuario() => _almacen.leer(usuarioKey);
@@ -128,7 +128,7 @@ class CredencialesHuella {
 }
 
 class _BovedaBiometricStorage implements BovedaHuella {
-  static const _nombre = 'inven365_huella_password';
+  static const _nombre = 'inven365_huella_password'; // gitleaks:allow
 
   static const _prompt = PromptInfo(
     androidPromptInfo: AndroidPromptInfo(

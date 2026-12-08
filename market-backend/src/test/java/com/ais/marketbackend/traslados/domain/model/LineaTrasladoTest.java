@@ -13,8 +13,8 @@ class LineaTrasladoTest {
     }
 
     @Test
-    void cantidadFraccionariaEsInvalida() {
-        assertThatThrownBy(() -> LineaTraslado.nueva(1L, new BigDecimal("2.5")))
+    void cantidadConMasDeCuatroDecimalesEsInvalida() {
+        assertThatThrownBy(() -> LineaTraslado.nueva(1L, new BigDecimal("2.12345")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

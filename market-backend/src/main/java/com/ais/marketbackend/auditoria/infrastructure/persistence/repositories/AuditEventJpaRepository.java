@@ -8,4 +8,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AuditEventJpaRepository extends JpaRepository<AuditEventEntity, Long> {
 
     Page<AuditEventEntity> findByTiendaId(Long tiendaId, Pageable pageable);
+
+    Page<AuditEventEntity> findByAccion(String accion, Pageable pageable);
+
+    Page<AuditEventEntity> findByTiendaIdAndAccion(Long tiendaId, String accion, Pageable pageable);
+
+    boolean existsByAccionAndTiendaIdAndCorrelationId(String accion, Long tiendaId, String correlationId);
 }

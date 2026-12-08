@@ -1,5 +1,6 @@
 package com.ais.marketbackend.unidadesmedida.api.controllers;
 
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -57,7 +58,7 @@ class UnidadMedidaControllerTest {
 
     @Test
     void crearDevuelve201() throws Exception {
-        when(unidadMedidaService.crear(anyString(), anyString()))
+        when(unidadMedidaService.crear(anyString(), anyString(), anyBoolean()))
                 .thenReturn(new UnidadMedidaResumen(2L, "Litro", "l", EstadoUnidadMedida.ACTIVA));
 
         mockMvc.perform(post("/api/v1/unidades-medida")
@@ -69,7 +70,7 @@ class UnidadMedidaControllerTest {
 
     @Test
     void crearDuplicadaDevuelve409() throws Exception {
-        when(unidadMedidaService.crear(anyString(), anyString()))
+        when(unidadMedidaService.crear(anyString(), anyString(), anyBoolean()))
                 .thenThrow(new UnidadMedidaDuplicadaException("Kilogramo"));
 
         mockMvc.perform(post("/api/v1/unidades-medida")

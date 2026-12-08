@@ -20,6 +20,17 @@ public interface InventarioRepository {
      */
     Optional<Inventario> findByTiendaIdAndProductoIdConBloqueo(Long tiendaId, Long productoId);
 
+    /**
+     * Crea la fila (existencia y costo en 0) si todavía no existe, sin fallar si ya
+     * existe ni si otra transacción la está creando al mismo tiempo ({@code INSERT ...
+     * ON CONFLICT DO NOTHING}). Se llama antes de {@link #findByTiendaIdAndProductoIdConBloqueo}
+     * para que dos movimientos concurrentes del primer ingreso de un producto se
+     * serialicen sobre la misma fila en vez de chocar contra la restricción única: un
+     * choque así deja la transacción del llamador (p. ej. {@code CompraServiceImpl.recibir})
+     * marcada para rollback, y el reintento ya no puede salvarla.
+     */
+    void crearSiNoExiste(Long tiendaId, Long productoId);
+
     /** Sin paginar — uso interno (ej. agregados del dashboard). */
     List<Inventario> findByTiendaId(Long tiendaId);
 

@@ -5,7 +5,7 @@ import com.ais.marketbackend.shared.domain.Pagina;
 
 public interface AuditoriaService {
 
-    Pagina<AuditEventResumen> listarTodo(int pagina, int tamano);
+    Pagina<AuditEventResumen> listarTodo(String accion, int pagina, int tamano);
 
-    Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, int pagina, int tamano);
+    Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, String accion, int pagina, int tamano);
 }

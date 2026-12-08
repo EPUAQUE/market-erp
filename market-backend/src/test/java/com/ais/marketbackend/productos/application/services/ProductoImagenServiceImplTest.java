@@ -140,6 +140,11 @@ class ProductoImagenServiceImplTest {
         }
 
         @Override
+        public Optional<Producto> findByIdConBloqueo(Long id) {
+            return findById(id);
+        }
+
+        @Override
         public boolean existsByCodigoInterno(String codigoInterno) {
             return false;
         }

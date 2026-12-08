@@ -138,12 +138,12 @@ class InventarioControllerTest {
 
     @Test
     void registrarMovimientoDevuelve201() throws Exception {
-        when(inventarioService.registrarMovimiento(1L, 2L, new BigDecimal("10"), new BigDecimal("5.00"), TipoMovimiento.COMPRA))
+        when(inventarioService.registrarMovimiento(1L, 2L, new BigDecimal("10"), new BigDecimal("5.00"), TipoMovimiento.AJUSTE_POSITIVO))
                 .thenReturn(new InventarioResumen(1L, 1L, 2L, new BigDecimal("10.000"), new BigDecimal("5.0000")));
 
         mockMvc.perform(post("/api/v1/inventario/tiendas/1/movimientos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"productoId\":2,\"cantidad\":10,\"costoUnitario\":5.00,\"tipoMovimiento\":\"COMPRA\"}"))
+                        .content("{\"productoId\":2,\"cantidad\":10,\"costoUnitario\":5.00,\"tipoMovimiento\":\"AJUSTE_POSITIVO\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.existenciaActual").value("10"));
     }
@@ -155,7 +155,7 @@ class InventarioControllerTest {
 
         mockMvc.perform(post("/api/v1/inventario/tiendas/1/movimientos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"productoId\":2,\"cantidad\":10,\"costoUnitario\":5.00,\"tipoMovimiento\":\"COMPRA\"}"))
+                        .content("{\"productoId\":2,\"cantidad\":10,\"costoUnitario\":5.00,\"tipoMovimiento\":\"AJUSTE_NEGATIVO\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("MOVIMIENTO_NO_PERMITIDO"));
     }
@@ -164,8 +164,20 @@ class InventarioControllerTest {
     void registrarMovimientoConCantidadNegativaDevuelve400() throws Exception {
         mockMvc.perform(post("/api/v1/inventario/tiendas/1/movimientos")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"productoId\":2,\"cantidad\":-1,\"costoUnitario\":5.00,\"tipoMovimiento\":\"COMPRA\"}"))
+                        .content("{\"productoId\":2,\"cantidad\":-1,\"costoUnitario\":5.00,\"tipoMovimiento\":\"AJUSTE_POSITIVO\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "COMPRA", "VENTA", "TRASLADO_ENTRADA", "TRASLADO_SALIDA", "DEVOLUCION_CLIENTE", "DEVOLUCION_PROVEEDOR"})
+    void registrarMovimientoManualDeTipoNoAjusteDevuelve400SinTocarInventario(String tipo) throws Exception {
+        mockMvc.perform(post("/api/v1/inventario/tiendas/1/movimientos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productoId\":2,\"cantidad\":10,\"costoUnitario\":5.00,\"tipoMovimiento\":\""
+                                + tipo + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("MOVIMIENTO_NO_PERMITIDO"));
+        org.mockito.Mockito.verifyNoInteractions(inventarioService);
     }
 }

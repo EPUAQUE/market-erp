@@ -37,6 +37,8 @@ import com.ais.marketbackend.ventas.domain.model.LineaVenta;
 import com.ais.marketbackend.ventas.domain.model.MetodoPago;
 import com.ais.marketbackend.ventas.domain.model.Venta;
 import com.ais.marketbackend.ventas.domain.repository.VentaRepository;
+import com.ais.marketbackend.productos.application.dtos.ProductoTiendaResumen;
+import com.ais.marketbackend.productos.application.services.interfaces.ProductoTiendaService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +52,7 @@ class VentaServiceImplTest {
     private CuentaPorCobrarService cuentaPorCobrarService;
     private ClienteService clienteService;
     private CajaService cajaService;
+    private ProductoTiendaService productoTiendaService;
     private VentaServiceImpl ventaService;
 
     @BeforeEach
@@ -59,9 +62,14 @@ class VentaServiceImplTest {
         cuentaPorCobrarService = mock(CuentaPorCobrarService.class);
         clienteService = mock(ClienteService.class);
         cajaService = mock(CajaService.class);
+        productoTiendaService = mock(ProductoTiendaService.class);
         ventaService = new VentaServiceImpl(
                 ventaRepository, inventarioService, cuentaPorCobrarService, clienteService, cajaService,
+                productoTiendaService,
                 mock(com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService.class));
+        // Precio vigente por default: 8.00 para cualquier producto en cualquier tienda.
+        when(productoTiendaService.obtener(any(), any())).thenAnswer(invocation -> Optional.of(
+                configuracion(invocation.getArgument(0), invocation.getArgument(1), new BigDecimal("8.00"))));
         when(ventaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(cuentaPorCobrarService.listarPorTienda(any())).thenReturn(List.of());
         // Caja abierta por default — los tests de "sin caja abierta" la
@@ -77,6 +85,57 @@ class VentaServiceImplTest {
         return new CuentaPorCobrarResumen(
                 99L, 1L, clienteId, 1L, java.time.Instant.now(), java.time.Instant.now(), saldoPendiente,
                 saldoPendiente, EstadoCuentaPorCobrar.PENDIENTE, List.of());
+    }
+
+    private ProductoTiendaResumen configuracion(Long productoId, Long tiendaId, BigDecimal precioVenta) {
+        return new ProductoTiendaResumen(
+                100L, productoId, tiendaId, precioVenta, BigDecimal.ZERO, BigDecimal.ZERO, true, true, true);
+    }
+
+    @Test
+    void crearIgnoraElPrecioDelClienteYUsaElPrecioVigenteDeLaTienda() {
+        when(productoTiendaService.obtener(1L, 1L)).thenReturn(Optional.of(configuracion(1L, 1L, new BigDecimal("12.50"))));
+
+        VentaResumen resumen = ventaService.crear(
+                1L, 2L, 3L, List.of(new NuevaLineaVenta(1L, new BigDecimal("2"), new BigDecimal("0.01"))),
+                MetodoPago.EFECTIVO, null);
+
+        assertThat(resumen.total()).isEqualByComparingTo(new BigDecimal("25.00"));
+        assertThat(resumen.lineas().get(0).precioUnitario()).isEqualByComparingTo(new BigDecimal("12.50"));
+    }
+
+    @Test
+    void crearSinPrecioDelClienteUsaElPrecioVigente() {
+        VentaResumen resumen = ventaService.crear(
+                1L, 2L, 3L, List.of(new NuevaLineaVenta(1L, new BigDecimal("3"), null)), MetodoPago.EFECTIVO, null);
+
+        assertThat(resumen.total()).isEqualByComparingTo(new BigDecimal("24.00"));
+    }
+
+    @Test
+    void crearConProductoNoConfiguradoEnLaTiendaLanzaNoEncontradoSinGuardar() {
+        when(productoTiendaService.obtener(7L, 1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> ventaService.crear(
+                1L, 2L, 3L, List.of(new NuevaLineaVenta(7L, BigDecimal.ONE, new BigDecimal("8.00"))),
+                MetodoPago.EFECTIVO, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(ventaRepository, never()).save(any());
+    }
+
+    @Test
+    void crearReintentoIdempotenteConOtroPrecioDelClienteDevuelveLaVentaExistente() {
+        Venta existente = withId(Venta.nueva(2L, 1L, 3L, List.of(
+                LineaVenta.nueva(1L, BigDecimal.ONE, new BigDecimal("8.00"))), MetodoPago.EFECTIVO, "corr-1"), 9L, 1L);
+        when(ventaRepository.findByTiendaIdAndVendedorIdAndCorrelationId(1L, 3L, "corr-1"))
+                .thenReturn(Optional.of(existente));
+
+        VentaResumen resumen = ventaService.crear(
+                1L, 2L, 3L, List.of(new NuevaLineaVenta(1L, BigDecimal.ONE, new BigDecimal("5.00"))),
+                MetodoPago.EFECTIVO, "corr-1");
+
+        assertThat(resumen.id()).isEqualTo(9L);
+        verify(ventaRepository, never()).save(any());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.ais.marketbackend.ventas.domain.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Objects;
 
 public class LineaVenta {
@@ -18,8 +19,8 @@ public class LineaVenta {
         if (cantidad.signum() <= 0) {
             throw new IllegalArgumentException("La cantidad debe ser mayor que cero.");
         }
-        if (cantidad.remainder(BigDecimal.ONE).signum() != 0) {
-            throw new IllegalArgumentException("La cantidad debe ser un número entero.");
+        if (cantidad.stripTrailingZeros().scale() > 4) {
+            throw new IllegalArgumentException("La cantidad admite hasta 4 decimales.");
         }
         if (precioUnitario.signum() < 0) {
             throw new IllegalArgumentException("El precio unitario no puede ser negativo.");
@@ -32,8 +33,14 @@ public class LineaVenta {
         return new LineaVenta(null, productoId, cantidad, precioUnitario);
     }
 
+    /**
+     * Redondeado a centavos por línea: con cantidades por peso (0.3333 lb ×
+     * Q7.25) el producto tiene más de 2 decimales, y el ticket debe mostrar
+     * subtotales que sumen exactamente el total cobrado. Con cantidades enteras
+     * y precios de 2 decimales el resultado es el mismo de antes.
+     */
     public BigDecimal subtotal() {
-        return cantidad.multiply(precioUnitario);
+        return cantidad.multiply(precioUnitario).setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() {

@@ -22,11 +22,11 @@ export function useUnidadesMedida() {
     }
   }
 
-  async function crear(nombre: string, abreviacion: string): Promise<boolean> {
+  async function crear(nombre: string, abreviacion: string, permiteFraccion = false): Promise<boolean> {
     saveLoading.value = true
     saveError.value = null
     try {
-      const creada = await unidadesMedidaService.crear(nombre, abreviacion)
+      const creada = await unidadesMedidaService.crear(nombre, abreviacion, permiteFraccion)
       items.value = [...items.value, creada]
       return true
     } catch (error) {
@@ -37,11 +37,16 @@ export function useUnidadesMedida() {
     }
   }
 
-  async function actualizar(id: number, nombre: string, abreviacion: string): Promise<boolean> {
+  async function actualizar(
+    id: number,
+    nombre: string,
+    abreviacion: string,
+    permiteFraccion = false,
+  ): Promise<boolean> {
     saveLoading.value = true
     saveError.value = null
     try {
-      const actualizada = await unidadesMedidaService.actualizar(id, nombre, abreviacion)
+      const actualizada = await unidadesMedidaService.actualizar(id, nombre, abreviacion, permiteFraccion)
       items.value = items.value.map((u) => (u.id === id ? actualizada : u))
       return true
     } catch (error) {

@@ -61,6 +61,8 @@ class ProductosApi {
         existenciaActual: existencias[productoId] ?? Decimal.zero,
         permitirVenta: productoTienda['permitirVenta'] as bool,
         categoriaId: producto?['categoriaId'] as int?,
+        permiteFraccion: producto?['permiteFraccion'] as bool? ?? false,
+        unidadAbreviacion: producto?['unidadAbreviacion'] as String?,
       );
     }).toList();
   }

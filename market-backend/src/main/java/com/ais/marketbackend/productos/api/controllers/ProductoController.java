@@ -97,8 +97,18 @@ public class ProductoController {
     @RequiresPermission("PRODUCTOS_EDITAR")
     public ResponseEntity<ProductoResponse> subirImagen(
             @PathVariable Long id, @RequestParam("archivo") MultipartFile archivo) {
+        String anterior = productoService.obtener(id).imagenUrl();
         String imagenUrl = imagenAlmacenamientoService.guardar(archivo);
-        ProductoResponse actualizado = mapper.toResponse(productoService.actualizarImagen(id, imagenUrl));
+        ProductoResponse actualizado;
+        try {
+            actualizado = mapper.toResponse(productoService.actualizarImagen(id, imagenUrl));
+        } catch (RuntimeException e) {
+            imagenAlmacenamientoService.eliminar(imagenUrl);
+            throw e;
+        }
+        // La foto reemplazada ya no la usa nadie: sin esto quedaba huérfana en disco.
+        // eliminar() ignora URLs externas (Open Food Facts).
+        imagenAlmacenamientoService.eliminar(anterior);
         return ResponseEntity.ok(actualizado);
     }
 

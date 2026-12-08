@@ -112,34 +112,32 @@ class InventarioServiceImplTest {
     }
 
     @Test
-    void registrarMovimientoConColisionDeCreacionConcurrenteReintentaYActualizaLaFilaYaCreada() {
+    void registrarMovimientoCreaLaFilaSiNoExisteAntesDeBloquearla() {
         when(productoTiendaService.obtener(2L, 1L)).thenReturn(Optional.of(configuracion(true, true)));
         when(inventarioRepository.findByTiendaIdAndProductoIdConBloqueo(1L, 2L))
-                .thenReturn(Optional.empty(), Optional.of(Inventario.nuevo(1L, 2L)));
-        when(inventarioRepository.save(any()))
-                .thenThrow(new ReferenciaInvalidaException("La tienda o el producto indicado no existe."))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+                .thenReturn(Optional.of(Inventario.nuevo(1L, 2L)));
+        when(inventarioRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         InventarioResumen resultado = service.registrarMovimiento(
                 1L, 2L, new BigDecimal("10"), new BigDecimal("5.00"), TipoMovimiento.COMPRA, null);
 
         assertThat(resultado.existenciaActual()).isEqualByComparingTo(new BigDecimal("10"));
-        verify(inventarioRepository, org.mockito.Mockito.times(2)).save(any());
-        verify(movimientoInventarioRepository).registrar(any());
+        var orden = org.mockito.Mockito.inOrder(inventarioRepository);
+        orden.verify(inventarioRepository).crearSiNoExiste(1L, 2L);
+        orden.verify(inventarioRepository).findByTiendaIdAndProductoIdConBloqueo(1L, 2L);
     }
 
     @Test
-    void registrarMovimientoConReferenciaRealmenteInvalidaPropagaTrasElReintento() {
+    void registrarMovimientoConReferenciaInvalidaPropagaSinRegistrarMovimiento() {
         when(productoTiendaService.obtener(2L, 1L)).thenReturn(Optional.of(configuracion(true, true)));
-        when(inventarioRepository.findByTiendaIdAndProductoIdConBloqueo(1L, 2L)).thenReturn(Optional.empty());
-        when(inventarioRepository.save(any()))
-                .thenThrow(new ReferenciaInvalidaException("La tienda o el producto indicado no existe."));
+        org.mockito.Mockito.doThrow(new ReferenciaInvalidaException("La tienda o el producto indicado no existe."))
+                .when(inventarioRepository).crearSiNoExiste(1L, 2L);
 
         assertThatThrownBy(() -> service.registrarMovimiento(
                 1L, 2L, new BigDecimal("10"), new BigDecimal("5.00"), TipoMovimiento.COMPRA, null))
                 .isInstanceOf(ReferenciaInvalidaException.class);
 
-        verify(inventarioRepository, org.mockito.Mockito.times(2)).save(any());
+        verify(inventarioRepository, org.mockito.Mockito.never()).save(any());
         verify(movimientoInventarioRepository, org.mockito.Mockito.never()).registrar(any());
     }
 

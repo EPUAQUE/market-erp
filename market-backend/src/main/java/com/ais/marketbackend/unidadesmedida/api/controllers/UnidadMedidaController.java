@@ -37,7 +37,8 @@ public class UnidadMedidaController {
     @RequiresPermission("UNIDADES_MEDIDA_CREAR")
     public ResponseEntity<UnidadMedidaResponse> crear(@Valid @RequestBody CrearUnidadMedidaRequest request) {
         UnidadMedidaResponse creada = mapper.toResponse(
-                unidadMedidaService.crear(request.nombre(), request.abreviacion()));
+                unidadMedidaService.crear(
+                        request.nombre(), request.abreviacion(), Boolean.TRUE.equals(request.permiteFraccion())));
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 
@@ -46,7 +47,8 @@ public class UnidadMedidaController {
     public ResponseEntity<UnidadMedidaResponse> actualizar(
             @PathVariable Long id, @Valid @RequestBody ActualizarUnidadMedidaRequest request) {
         UnidadMedidaResponse actualizada = mapper.toResponse(
-                unidadMedidaService.actualizar(id, request.nombre(), request.abreviacion()));
+                unidadMedidaService.actualizar(
+                        id, request.nombre(), request.abreviacion(), request.permiteFraccion()));
         return ResponseEntity.ok(actualizada);
     }
 

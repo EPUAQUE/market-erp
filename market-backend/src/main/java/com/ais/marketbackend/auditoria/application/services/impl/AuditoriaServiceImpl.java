@@ -31,13 +31,19 @@ public class AuditoriaServiceImpl implements AuditoriaService, AuditoriaRegistra
     }
 
     @Override
-    public Pagina<AuditEventResumen> listarTodo(int pagina, int tamano) {
-        return auditEventRepository.listarTodo(pagina, tamano).map(this::toResumen);
+    @Transactional(readOnly = true)
+    public boolean yaRegistrado(String accion, Long tiendaId, String correlationId) {
+        return auditEventRepository.existe(accion, tiendaId, correlationId);
     }
 
     @Override
-    public Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, int pagina, int tamano) {
-        return auditEventRepository.listarPorTienda(tiendaId, pagina, tamano).map(this::toResumen);
+    public Pagina<AuditEventResumen> listarTodo(String accion, int pagina, int tamano) {
+        return auditEventRepository.listarTodo(accion, pagina, tamano).map(this::toResumen);
+    }
+
+    @Override
+    public Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, String accion, int pagina, int tamano) {
+        return auditEventRepository.listarPorTienda(tiendaId, accion, pagina, tamano).map(this::toResumen);
     }
 
     private AuditEventResumen toResumen(AuditEvent evento) {

@@ -376,10 +376,8 @@ final pendientesConErrorProvider = FutureProvider<List<ItemPendienteConError>>((
   return items;
 });
 
-Decimal _totalVenta(VentaPendienteLocal venta) => venta.lineas.fold(
-  Decimal.zero,
-  (total, linea) => total + linea.precioUnitario * linea.cantidad.toDecimal(),
-);
+Decimal _totalVenta(VentaPendienteLocal venta) =>
+    venta.lineas.fold(Decimal.zero, (total, linea) => total + linea.subtotal);
 
 /// Desenlaces posibles de resolver el cliente pendiente de una venta offline
 /// — ver `SyncEngineNotifier._resolverClientePendiente`.

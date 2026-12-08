@@ -60,7 +60,8 @@ class VentaServiceImplTest {
         clienteService = mock(ClienteService.class);
         cajaService = mock(CajaService.class);
         ventaService = new VentaServiceImpl(
-                ventaRepository, inventarioService, cuentaPorCobrarService, clienteService, cajaService);
+                ventaRepository, inventarioService, cuentaPorCobrarService, clienteService, cajaService,
+                mock(com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService.class));
         when(ventaRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(cuentaPorCobrarService.listarPorTienda(any())).thenReturn(List.of());
         // Caja abierta por default — los tests de "sin caja abierta" la

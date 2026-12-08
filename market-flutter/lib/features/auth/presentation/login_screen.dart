@@ -75,14 +75,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _inicializarBiometria() async {
     final disponible = await BiometricService.instance.disponible();
     final habilitada = disponible && await leerHuellaHabilitada();
-    final credencial = habilitada ? await leerCredencialHuella() : null;
+    // Solo el usuario (sin huella): la contraseña se descifra al tocar.
+    final usuario = habilitada ? await credencialesHuella.leerUsuario() : null;
     if (!mounted) return;
     setState(() {
       _biometriaDisponible = disponible;
-      _usuarioHuella = credencial?.usuario;
-      _mostrarFormulario = credencial == null;
+      _usuarioHuella = usuario;
+      _mostrarFormulario = usuario == null;
     });
-    if (credencial != null && !_autoHuellaHecha) {
+    if (usuario != null && !_autoHuellaHecha) {
       _autoHuellaHecha = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _onHuellaTap();
@@ -129,24 +130,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await _ofrecerHuella(username, password);
   }
 
-  /// - Mismo usuario ya con huella → actualiza la contraseña guardada en
-  ///   silencio (cubre un cambio de contraseña).
-  /// - Si no → ofrece activarla con el diálogo nativo. Confirmar con la
-  ///   huella es obligatorio: evita que alguien con el celular desbloqueado
-  ///   active "entrar solo con huella" en nombre de otra persona.
+  /// - Mismo usuario ya con huella → no hace nada. Antes actualizaba la
+  ///   contraseña en silencio; ahora guardarla pide la huella, y molestaría en
+  ///   cada "Ingresar con contraseña". Si la contraseña cambió, el próximo
+  ///   ingreso con huella recibe 401, la borra y vuelve a ofrecerla.
+  /// - Si no → ofrece activarla. El diálogo de huella es el que cifra la
+  ///   contraseña: evita que alguien con el celular desbloqueado active
+  ///   "entrar solo con huella" en nombre de otra persona.
   Future<void> _ofrecerHuella(String username, String password) async {
     if (!_biometriaDisponible) return;
-    final actual = await leerCredencialHuella();
     final habilitada = await leerHuellaHabilitada();
-    if (habilitada && actual?.usuario == username) {
-      await guardarCredencialHuella(username, password);
+    if (habilitada && await credencialesHuella.leerUsuario() == username) {
       return;
     }
-    final confirmado = await BiometricService.instance.autenticar(
-      motivo: 'Confirma tu huella para entrar sin contraseña la próxima vez',
-    );
-    if (!confirmado) return;
-    await guardarCredencialHuella(username, password);
+    try {
+      await credencialesHuella.guardar(username, password);
+    } on HuellaCancelada {
+      return;
+    } catch (_) {
+      // Fallo del Keystore: el login ya funcionó, solo no queda la huella.
+      return;
+    }
     await guardarHuellaHabilitada(true);
   }
 
@@ -187,11 +191,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _errorMessage = null;
       _errorDetalle = null;
     });
-    final autenticado = await BiometricService.instance.autenticar();
-    if (!autenticado || !mounted) return;
+    // Descifrar la contraseña ES la verificación: sin huella válida no hay
+    // credencial ni sesión.
+    CredencialHuella? credencial;
+    try {
+      credencial = await credencialesHuella.leer();
+    } on HuellaCancelada {
+      return;
+    } catch (_) {
+      credencial = null;
+    }
+    if (!mounted) return;
+    if (credencial == null) {
+      // Se registró una huella nueva en el celular (el sistema invalida la
+      // llave) o el Keystore falló: hay que volver a activarla.
+      await credencialesHuella.borrar();
+      await guardarHuellaHabilitada(false);
+      if (!mounted) return;
+      setState(() {
+        _usernameController.text = _usuarioHuella ?? _usernameController.text;
+        _usuarioHuella = null;
+        _mostrarFormulario = true;
+        _errorMessage =
+            'Las huellas de este celular cambiaron. Ingresa con tu contraseña '
+            'y vuelve a activar la huella.';
+        _errorDetalle = null;
+      });
+      return;
+    }
     final ok = await ref
         .read(authNotifierProvider.notifier)
-        .reanudarConHuella();
+        .reanudarConHuella(credencial);
     if (!mounted || ok) return;
     final error = ref.read(authNotifierProvider).error;
     if (error is ApiException && error.isNetworkError) {
@@ -251,7 +281,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
     if (confirmar != true) return;
-    await borrarCredencialHuella();
+    await credencialesHuella.borrar();
     await guardarHuellaHabilitada(false);
     if (!mounted) return;
     setState(() {

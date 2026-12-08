@@ -51,15 +51,14 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
     }
   }
 
-  /// Reanuda la sesión gatillado tras una verificación biométrica exitosa
-  /// (`LoginScreen`). Primero intenta la cookie de refresh (rápido, no
-  /// requiere red al backend de login); si ya expiró o nunca existió, cae a
-  /// la contraseña guardada en el almacén seguro (`biometria_prefs.dart`) y
-  /// hace un login real con ella — así la huella sigue funcionando aunque el
-  /// refresh token haya vencido, pedido explícito del cliente. `false` si
-  /// tampoco hay contraseña guardada o esta ya no es válida (p. ej. la
-  /// cambiaron); quien llama cae de vuelta al formulario normal en ese caso.
-  Future<bool> reanudarConHuella() async {
+  /// Reanuda la sesión con la [credencial] que `LoginScreen` acaba de
+  /// descifrar con la huella (`credencialesHuella.leer()`: leerla ES la
+  /// verificación biométrica). Primero intenta la cookie de refresh (rápido);
+  /// si ya expiró o nunca existió, hace un login real con la contraseña — así
+  /// la huella sigue funcionando aunque el refresh token haya vencido, pedido
+  /// explícito del cliente. `false` si la contraseña ya no es válida (p. ej.
+  /// la cambiaron); quien llama cae de vuelta al formulario en ese caso.
+  Future<bool> reanudarConHuella(CredencialHuella credencial) async {
     state = const AsyncLoading();
     final refrescado = await ApiClient.instance.refrescarSesion();
     if (refrescado) {
@@ -72,11 +71,6 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       if (!state.hasError) return true;
     }
 
-    final credencial = await leerCredencialHuella();
-    if (credencial == null) {
-      state = const AsyncData(null);
-      return false;
-    }
     state = await AsyncValue.guard(() async {
       final api = ref.read(authApiProvider);
       final token = await api.login(credencial.usuario, credencial.password);
@@ -96,7 +90,7 @@ class AuthNotifier extends AsyncNotifier<SesionUsuario?> {
       if (!credencialRechazada) return false;
       // Contraseña guardada ya no sirve (la cambiaron, cuenta bloqueada,
       // etc.) — no insistir con ella en el próximo intento.
-      await borrarCredencialHuella();
+      await credencialesHuella.borrar();
       await guardarHuellaHabilitada(false);
       return false;
     }

@@ -43,10 +43,12 @@
     <include file="db/changelog/modules/compras/004-cantidad-entera.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/compras/005-monto-dos-decimales.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/compras/006-cantidad-fraccionaria.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/compras/007-correlation-id.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/cuentasporpagar/001-cuenta-por-pagar.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/cuentasporpagar/002-check-montos.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/cuentasporpagar/003-monto-dos-decimales.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/cuentasporpagar/004-correlation-id.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/clientes/001-cliente.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/clientes/002-limite-credito.xml" relativeToChangelogFile="false"/>
@@ -69,6 +71,7 @@
     <include file="db/changelog/modules/cuentasporcobrar/003-indices.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/cuentasporcobrar/004-check-montos.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/cuentasporcobrar/005-monto-dos-decimales.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/cuentasporcobrar/006-correlation-id.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/caja/001-caja.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/caja/002-indices.xml" relativeToChangelogFile="false"/>

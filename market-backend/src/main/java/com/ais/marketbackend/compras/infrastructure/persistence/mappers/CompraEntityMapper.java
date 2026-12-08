@@ -20,12 +20,13 @@ public class CompraEntityMapper {
                 .map(l -> new LineaCompra(l.getId(), l.getProductoId(), l.getCantidad(), l.getCostoUnitario()))
                 .toList();
         return new Compra(entity.getId(), entity.getProveedorId(), entity.getTiendaId(), entity.getFecha(),
-                entity.getEstado(), lineas);
+                entity.getEstado(), lineas, entity.getCorrelationId());
     }
 
     public CompraEntity toEntity(Compra domain) {
         CompraEntity entity = new CompraEntity(
                 domain.getId(), domain.getProveedorId(), domain.getTiendaId(), domain.getFecha(), domain.getEstado());
+        entity.setCorrelationId(domain.getCorrelationId());
         List<LineaCompraEntity> lineas = domain.getLineas().stream()
                 .map(l -> new LineaCompraEntity(l.getId(), entity, l.getProductoId(), l.getCantidad(), l.getCostoUnitario()))
                 .toList();

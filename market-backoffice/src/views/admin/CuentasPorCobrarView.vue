@@ -12,7 +12,7 @@ import { formatFecha, formatFechaHora } from '@/utils/fecha'
 import EstadoBadge from '@/components/common/EstadoBadge.vue'
 import ActionIcon from '@/components/common/ActionIcon.vue'
 import PaginacionTabla from '@/components/common/PaginacionTabla.vue'
-import type { CuentaPorCobrar } from '@/types/cuentaPorCobrar'
+import type { CuentaPorCobrar, MetodoPagoCobro } from '@/types/cuentaPorCobrar'
 
 function estadoVisual(cuenta: CuentaPorCobrar) {
   if (cuenta.estado === 'PENDIENTE' && new Date(cuenta.fechaVencimiento).getTime() < Date.now()) {
@@ -33,6 +33,7 @@ const {
   totalPaginas,
   cargar,
   registrarCobro,
+  enviando,
   anular,
 } = useCuentasPorCobrar()
 const { items: tiendas, cargar: cargarTiendas } = useTiendas()
@@ -42,6 +43,20 @@ const permissions = usePermissionsStore()
 const tiendaId = ref<number | null>(null)
 const detalleAbiertoId = ref<number | null>(null)
 const montoCobro = ref('')
+const metodoCobro = ref<MetodoPagoCobro>('EFECTIVO')
+// Clave de idempotencia del abono en curso: se reenvía igual si el usuario
+// reintenta tras un error de red, y se renueva solo cuando el cobro entra.
+const claveCobro = ref(crypto.randomUUID())
+
+const METODOS_COBRO: { valor: MetodoPagoCobro; etiqueta: string }[] = [
+  { valor: 'EFECTIVO', etiqueta: 'Efectivo' },
+  { valor: 'TARJETA', etiqueta: 'Tarjeta' },
+  { valor: 'TRANSFERENCIA', etiqueta: 'Transferencia' },
+]
+
+function etiquetaMetodo(metodo: MetodoPagoCobro | null) {
+  return METODOS_COBRO.find((m) => m.valor === metodo)?.etiqueta ?? '—'
+}
 
 function nombreCliente(clienteId: number): string {
   return clientes.value.find((c) => c.id === clienteId)?.nombre ?? `#${clienteId}`
@@ -75,6 +90,7 @@ const {
 function toggleDetalle(cuenta: CuentaPorCobrar) {
   detalleAbiertoId.value = detalleAbiertoId.value === cuenta.id ? null : cuenta.id
   montoCobro.value = ''
+  claveCobro.value = crypto.randomUUID()
 }
 
 watch(tiendaId, (id) => {
@@ -92,8 +108,17 @@ watch([pagina, tamano], () => {
 
 async function onCobrar(cuenta: CuentaPorCobrar) {
   if (tiendaId.value === null || !montoCobro.value) return
-  const ok = await registrarCobro(tiendaId.value, cuenta, montoCobro.value)
-  if (ok) montoCobro.value = ''
+  const ok = await registrarCobro(
+    tiendaId.value,
+    cuenta,
+    montoCobro.value,
+    metodoCobro.value,
+    claveCobro.value,
+  )
+  if (ok) {
+    montoCobro.value = ''
+    claveCobro.value = crypto.randomUUID()
+  }
 }
 
 const confirmacion = useConfirmacion()
@@ -280,11 +305,21 @@ onMounted(async () => {
             class="mk-input w-40 rounded border border-mk-border bg-transparent px-3 py-2"
           />
         </div>
+        <div class="space-y-1">
+          <label class="text-sm font-medium">Método</label>
+          <select
+            v-model="metodoCobro"
+            class="mk-input rounded border border-mk-border bg-transparent px-3 py-2"
+          >
+            <option v-for="m in METODOS_COBRO" :key="m.valor" :value="m.valor">{{ m.etiqueta }}</option>
+          </select>
+        </div>
         <button
           type="submit"
-          class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white"
+          :disabled="enviando"
+          class="mk-btn mk-btn-primary rounded bg-mk-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
-          Registrar cobro
+          {{ enviando ? 'Registrando…' : 'Registrar cobro' }}
         </button>
       </form>
 
@@ -294,11 +329,12 @@ onMounted(async () => {
             <tr>
               <th class="px-4 py-2 font-medium">Fecha</th>
               <th class="mk-num px-4 py-2 font-medium">Monto</th>
+              <th class="px-4 py-2 font-medium">Método</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="cuentaEnDetalle.cobros.length === 0">
-              <td colspan="2" class="px-4 py-6 text-center text-mk-text/60">Sin cobros registrados.</td>
+              <td colspan="3" class="px-4 py-6 text-center text-mk-text/60">Sin cobros registrados.</td>
             </tr>
             <tr
               v-for="cobro in cuentaEnDetalle.cobros"
@@ -307,6 +343,7 @@ onMounted(async () => {
             >
               <td class="px-4 py-2">{{ formatFechaHora(cobro.fecha) }}</td>
               <td class="mk-num px-4 py-2">{{ formatCurrency(cobro.monto) }}</td>
+              <td class="px-4 py-2">{{ etiquetaMetodo(cobro.metodoPago) }}</td>
             </tr>
           </tbody>
         </table>

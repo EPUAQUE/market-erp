@@ -46,15 +46,27 @@ export function useCuentasPorPagar() {
     if (tiendaActual !== null) await cargar(tiendaActual)
   }
 
-  async function registrarPago(tiendaId: number, cuenta: CuentaPorPagar, monto: string): Promise<boolean> {
+  /** Mientras corre, la vista debe bloquear el botón (doble clic = doble pago). */
+  const enviando = ref(false)
+
+  async function registrarPago(
+    tiendaId: number,
+    cuenta: CuentaPorPagar,
+    monto: string,
+    correlationId: string,
+  ): Promise<boolean> {
+    if (enviando.value) return false
+    enviando.value = true
     listError.value = null
     try {
-      await cuentasPorPagarService.registrarPago(tiendaId, cuenta.id, monto)
+      await cuentasPorPagarService.registrarPago(tiendaId, cuenta.id, monto, correlationId)
       await recargar()
       return true
     } catch (error) {
       listError.value = error instanceof ApiClientError ? error.message : 'No se pudo registrar el pago.'
       return false
+    } finally {
+      enviando.value = false
     }
   }
 
@@ -78,6 +90,7 @@ export function useCuentasPorPagar() {
     totalPaginas,
     cargar,
     registrarPago,
+    enviando,
     anular,
   }
 }

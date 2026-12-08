@@ -14,7 +14,9 @@ import com.ais.marketbackend.compras.application.dtos.CompraResumen;
 import com.ais.marketbackend.compras.application.dtos.NuevaLineaCompra;
 import com.ais.marketbackend.compras.application.services.impl.CompraServiceImpl;
 import com.ais.marketbackend.compras.domain.exception.EstadoCompraInvalidoException;
+import com.ais.marketbackend.compras.domain.exception.ReferenciaInvalidaException;
 import com.ais.marketbackend.compras.domain.model.Compra;
+import com.ais.marketbackend.compras.domain.model.EstadoCompra;
 import com.ais.marketbackend.compras.domain.model.LineaCompra;
 import com.ais.marketbackend.compras.domain.repository.CompraRepository;
 import com.ais.marketbackend.cuentasporpagar.application.services.interfaces.CuentaPorPagarService;
@@ -22,6 +24,7 @@ import com.ais.marketbackend.inventario.application.services.interfaces.Inventar
 import com.ais.marketbackend.inventario.domain.exception.MovimientoNoPermitidoException;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
 import com.ais.marketbackend.shared.domain.Pagina;
+import com.ais.marketbackend.shared.exceptions.ClaveIdempotenciaReutilizadaException;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -49,11 +52,49 @@ class CompraServiceImplTest {
     @Test
     void crearConstruyeCompraEnBorrador() {
         CompraResumen resumen = compraService.crear(
-                1L, 2L, List.of(new NuevaLineaCompra(1L, new BigDecimal("10"), new BigDecimal("5.00"))));
+                1L, 2L, List.of(new NuevaLineaCompra(1L, new BigDecimal("10"), new BigDecimal("5.00"))), null);
 
         assertThat(resumen.tiendaId()).isEqualTo(1L);
         assertThat(resumen.proveedorId()).isEqualTo(2L);
         assertThat(resumen.total()).isEqualByComparingTo(new BigDecimal("50.00"));
+    }
+
+    @Test
+    void crearConElMismoCorrelationIdDevuelveLaCompraExistente() {
+        List<NuevaLineaCompra> lineas = List.of(new NuevaLineaCompra(1L, new BigDecimal("10"), new BigDecimal("5.00")));
+        Compra existente = new Compra(7L, 2L, 1L, java.time.Instant.now(), EstadoCompra.BORRADOR,
+                List.of(LineaCompra.nueva(1L, new BigDecimal("10"), new BigDecimal("5.00"))), "k1");
+        when(compraRepository.findByTiendaIdAndCorrelationId(1L, "k1")).thenReturn(Optional.of(existente));
+
+        CompraResumen resumen = compraService.crear(1L, 2L, lineas, "k1");
+
+        assertThat(resumen.id()).isEqualTo(7L);
+        verify(compraRepository, never()).save(any());
+    }
+
+    @Test
+    void crearConElMismoCorrelationIdYOtroContenidoEsRechazado() {
+        Compra existente = new Compra(7L, 2L, 1L, java.time.Instant.now(), EstadoCompra.BORRADOR,
+                List.of(LineaCompra.nueva(1L, new BigDecimal("10"), new BigDecimal("5.00"))), "k1");
+        when(compraRepository.findByTiendaIdAndCorrelationId(1L, "k1")).thenReturn(Optional.of(existente));
+
+        assertThatThrownBy(() -> compraService.crear(
+                        1L, 2L, List.of(new NuevaLineaCompra(1L, new BigDecimal("11"), new BigDecimal("5.00"))), "k1"))
+                .isInstanceOf(ClaveIdempotenciaReutilizadaException.class);
+        verify(compraRepository, never()).save(any());
+    }
+
+    @Test
+    void carreraConLaMismaClaveDevuelveLaCompraGanadora() {
+        List<NuevaLineaCompra> lineas = List.of(new NuevaLineaCompra(1L, new BigDecimal("10"), new BigDecimal("5.00")));
+        Compra ganadora = new Compra(8L, 2L, 1L, java.time.Instant.now(), EstadoCompra.BORRADOR,
+                List.of(LineaCompra.nueva(1L, new BigDecimal("10"), new BigDecimal("5.00"))), "k1");
+        when(compraRepository.findByTiendaIdAndCorrelationId(1L, "k1"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(ganadora));
+        when(compraRepository.save(any())).thenThrow(new ReferenciaInvalidaException("choque"));
+
+        assertThat(compraService.crear(1L, 2L, lineas, "k1").id()).isEqualTo(8L);
     }
 
     @Test

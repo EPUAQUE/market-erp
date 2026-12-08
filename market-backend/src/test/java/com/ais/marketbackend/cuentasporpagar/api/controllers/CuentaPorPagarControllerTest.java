@@ -51,7 +51,7 @@ class CuentaPorPagarControllerTest {
 
     @Test
     void registrarPagoDevuelveLaCuentaActualizada() throws Exception {
-        when(cuentaPorPagarService.registrarPago(1L, 9L, new BigDecimal("30.00")))
+        when(cuentaPorPagarService.registrarPago(1L, 9L, new BigDecimal("30.00"), null))
                 .thenReturn(resumen(9L, EstadoCuentaPorPagar.PENDIENTE));
 
         mockMvc.perform(post("/api/v1/cuentas-por-pagar/tiendas/1/9/pagos")
@@ -62,7 +62,7 @@ class CuentaPorPagarControllerTest {
 
     @Test
     void registrarPagoQueExcedeElSaldoDevuelve400() throws Exception {
-        when(cuentaPorPagarService.registrarPago(1L, 9L, new BigDecimal("999.00")))
+        when(cuentaPorPagarService.registrarPago(1L, 9L, new BigDecimal("999.00"), null))
                 .thenThrow(new PagoExcedeSaldoException());
 
         mockMvc.perform(post("/api/v1/cuentas-por-pagar/tiendas/1/9/pagos")

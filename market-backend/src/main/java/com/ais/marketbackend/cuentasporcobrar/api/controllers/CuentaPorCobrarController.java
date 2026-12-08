@@ -61,7 +61,8 @@ public class CuentaPorCobrarController {
     public ResponseEntity<CuentaPorCobrarResponse> registrarCobro(
             @PathVariable Long tiendaId, @PathVariable Long id, @Valid @RequestBody RegistrarCobroRequest request) {
         CuentaPorCobrarResponse actualizada = mapper.toResponse(
-                cuentaPorCobrarService.registrarCobro(tiendaId, id, request.monto(), request.metodoPago()));
+                cuentaPorCobrarService.registrarCobro(
+                        tiendaId, id, request.monto(), request.metodoPago(), request.correlationId()));
         return ResponseEntity.ok(actualizada);
     }
 

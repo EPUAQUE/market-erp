@@ -7,7 +7,11 @@ import java.util.List;
 
 public interface CompraService {
 
-    CompraResumen crear(Long tiendaId, Long proveedorId, List<NuevaLineaCompra> lineas);
+    /**
+     * {@code correlationId} opcional: con él, reenviar la misma compra (doble clic,
+     * respuesta perdida) devuelve la ya creada; con otro contenido, 409.
+     */
+    CompraResumen crear(Long tiendaId, Long proveedorId, List<NuevaLineaCompra> lineas, String correlationId);
 
     /** Transiciona BORRADOR -> RECIBIDA y registra un movimiento COMPRA en Inventario por cada línea. */
     CompraResumen recibir(Long tiendaId, Long id);

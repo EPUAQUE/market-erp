@@ -53,7 +53,7 @@ class CuentaPorCobrarControllerTest {
 
     @Test
     void registrarCobroDevuelveLaCuentaActualizada() throws Exception {
-        when(cuentaPorCobrarService.registrarCobro(1L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO))
+        when(cuentaPorCobrarService.registrarCobro(1L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, null))
                 .thenReturn(resumen(9L, EstadoCuentaPorCobrar.PENDIENTE));
 
         mockMvc.perform(post("/api/v1/cuentas-por-cobrar/tiendas/1/9/cobros")
@@ -64,7 +64,7 @@ class CuentaPorCobrarControllerTest {
 
     @Test
     void registrarCobroQueExcedeElSaldoDevuelve400() throws Exception {
-        when(cuentaPorCobrarService.registrarCobro(1L, 9L, new BigDecimal("999.00"), MetodoPago.EFECTIVO))
+        when(cuentaPorCobrarService.registrarCobro(1L, 9L, new BigDecimal("999.00"), MetodoPago.EFECTIVO, null))
                 .thenThrow(new CobroExcedeSaldoException());
 
         mockMvc.perform(post("/api/v1/cuentas-por-cobrar/tiendas/1/9/cobros")

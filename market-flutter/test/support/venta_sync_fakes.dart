@@ -2,6 +2,8 @@ import 'package:decimal/decimal.dart';
 import 'package:market_pos/core/db/local_store_web.dart';
 import 'package:market_pos/core/network/api_client.dart';
 import 'package:market_pos/core/network/api_exception.dart';
+import 'package:market_pos/features/clientes/data/cliente.dart';
+import 'package:market_pos/features/clientes/data/clientes_api.dart';
 import 'package:market_pos/features/ventas/data/venta.dart';
 import 'package:market_pos/features/ventas/data/venta_api.dart';
 import 'package:market_pos/features/ventas/data/venta_pendiente_local.dart';
@@ -33,6 +35,9 @@ class FakeVentaApiServidor extends VentaApi {
   int llamadasCrear = 0;
   int llamadasCompletar = 0;
   int llamadasObtener = 0;
+
+  /// `clienteId` de la última llamada a `crear()`.
+  int? ultimoClienteId;
 
   /// Cuántas veces más `crear()`/`completar()` deben fallar con un error de
   /// red antes de procesar la llamada normalmente — simula una conexión que
@@ -84,6 +89,7 @@ class FakeVentaApiServidor extends VentaApi {
     String? correlationId,
   }) async {
     llamadasCrear++;
+    ultimoClienteId = clienteId;
     if (fallos503RestantesEnCrear > 0) {
       fallos503RestantesEnCrear--;
       throw ApiException(message: 'Servicio no disponible', status: 503);
@@ -167,12 +173,13 @@ class FakeLocalStoreConVentaPendiente extends WebLocalStore {
 VentaPendienteLocal ventaPendienteFake({
   required String correlationId,
   int id = 1,
+  bool consumidorFinal = false,
 }) {
   return VentaPendienteLocal(
     id: id,
     correlationId: correlationId,
     tiendaId: 1,
-    clienteId: 42,
+    clienteId: consumidorFinal ? null : 42,
     clientePendienteLocalId: null,
     lineas: [
       LineaCarrito(
@@ -187,4 +194,30 @@ VentaPendienteLocal ventaPendienteFake({
     creadaEn: DateTime(2026, 1, 1),
     mensajeError: null,
   );
+}
+
+/// `ClientesApi` que solo sabe responder Consumidor Final (con [idConsumidorFinal]),
+/// o falla con [error] si se le da uno.
+class FakeClientesApiConsumidorFinal extends ClientesApi {
+  FakeClientesApiConsumidorFinal({this.idConsumidorFinal = 77, this.error})
+    : super(ApiClient.instance);
+
+  final int idConsumidorFinal;
+  final ApiException? error;
+  int llamadas = 0;
+
+  @override
+  Future<Cliente> obtenerConsumidorFinal() async {
+    llamadas++;
+    final e = error;
+    if (e != null) throw e;
+    return Cliente(
+      id: idConsumidorFinal,
+      nit: 'CF',
+      nombre: 'Consumidor Final',
+      telefono: null,
+      estado: 'ACTIVO',
+      limiteCredito: null,
+    );
+  }
 }

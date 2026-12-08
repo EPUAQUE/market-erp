@@ -22,15 +22,6 @@ final cuentaPorCobrarApiProvider = Provider<CuentaPorCobrarApi>(
   (ref) => CuentaPorCobrarApi(ApiClient.instance),
 );
 
-/// Fallback SOLO para la cola offline (`NuevaVentaPendiente.clienteId`), donde
-/// no hay forma de golpear `GET /clientes/consumidor-final` (requiere red) ni
-/// de esperar a que resuelva. Ya no se asume que sea el id `1` — se cachea acá
-/// en cuanto `_clienteConsumidorFinal()` lo resuelve una vez online en la
-/// misma sesión de la app; si nunca se resolvió online, `1` sigue siendo la
-/// mejor apuesta razonable (primer registro insertado en instalación fresca),
-/// no una garantía. Ver CLAUDE.md.
-int _clienteConsumidorFinalIdCacheado = 1;
-
 class CheckoutState {
   const CheckoutState({
     this.loading = false,
@@ -216,13 +207,12 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
       NuevaVentaPendiente(
         correlationId: correlationId,
         tiendaId: tiendaId,
-        // Exactamente uno de los dos: si hay un cliente pendiente de
+        // A lo sumo uno de los dos: si hay un cliente pendiente de
         // sincronizar, esta venta lo referencia por su id local y espera a
-        // que SyncEngineNotifier resuelva el id real — nunca cae en
-        // Consumidor Final solo porque clienteId venga nulo en ese caso.
-        clienteId: clientePendienteLocalId == null
-            ? (clienteId ?? _clienteConsumidorFinalIdCacheado)
-            : null,
+        // que SyncEngineNotifier resuelva el id real. Ambos nulos = Consumidor
+        // Final, que SyncEngineNotifier pide al backend al sincronizar (sin
+        // red no hay forma de saber su id en esta base).
+        clienteId: clientePendienteLocalId == null ? clienteId : null,
         clientePendienteLocalId: clientePendienteLocalId,
         lineas: carrito.lineas,
         metodoPago: metodo.name,
@@ -236,7 +226,6 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     final cliente = await ref
         .read(clientesApiProvider)
         .obtenerConsumidorFinal();
-    _clienteConsumidorFinalIdCacheado = cliente.id;
     return cliente.id;
   }
 

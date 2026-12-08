@@ -2,6 +2,7 @@ package com.ais.marketbackend.cuentasporcobrar.application.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ais.marketbackend.caja.application.services.interfaces.CajaService;
 import com.ais.marketbackend.categorias.application.dtos.CategoriaResumen;
 import com.ais.marketbackend.categorias.application.services.interfaces.CategoriaService;
 import com.ais.marketbackend.clientes.application.dtos.ClienteResumen;
@@ -70,6 +71,9 @@ class CuentaPorCobrarConcurrenciaIT {
     @Autowired
     private TiendaService tiendaService;
     @Autowired
+    private CajaService cajaService;
+
+    @Autowired
     private CategoriaService categoriaService;
     @Autowired
     private MarcaService marcaService;
@@ -114,6 +118,8 @@ class CuentaPorCobrarConcurrenciaIT {
                 List.of(new NuevaLineaVenta(producto.id(), BigDecimal.ONE, new BigDecimal("100.00"))),
                 com.ais.marketbackend.ventas.domain.model.MetodoPago.CREDITO, null);
 
+        // Los cobros en efectivo entran a la caja: tiene que haber una abierta.
+        cajaService.abrir(tiendaId, new BigDecimal("100.00"));
         CuentaPorCobrarResumen cuenta =
                 cuentaPorCobrarService.crear(venta.id(), cliente.id(), tiendaId, new BigDecimal("100.00"));
 

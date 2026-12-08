@@ -85,6 +85,10 @@ class VentaCreditoCobroE2EIT {
                         .andExpect(jsonPath("$.estado").value("PENDIENTE"))
                         .andExpect(jsonPath("$.saldoPendiente").value("40.00")));
 
+        // El cobro en efectivo entra a la caja: tiene que haber una abierta.
+        apoyo.doPost("/api/v1/caja/tiendas/" + tiendaId + "/abrir", Map.of("montoInicial", new BigDecimal("100.00")), token)
+                .andExpect(status().isCreated());
+
         apoyo.doPost(
                 "/api/v1/cuentas-por-cobrar/tiendas/" + tiendaId + "/" + cuentaId + "/cobros",
                 Map.of("monto", new BigDecimal("15.00"), "metodoPago", "EFECTIVO"),

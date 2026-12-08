@@ -10,5 +10,11 @@ public record ActualizarUnidadMedidaRequest(
 
         @NotBlank(message = "La abreviación es obligatoria")
         @Size(max = 10, message = "La abreviación no puede superar 10 caracteres")
-        String abreviacion) {
+        String abreviacion,
+
+        /**
+         * Opcional: {@code null} conserva el valor actual, para que un cliente
+         * que todavía no conoce el campo no apague la fracción de "Libra" al editar.
+         */
+        Boolean permiteFraccion) {
 }

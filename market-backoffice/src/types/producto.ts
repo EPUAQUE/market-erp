@@ -10,6 +10,10 @@ export interface Producto {
   unidadMedidaId: number
   imagenUrl: string | null
   activo: boolean
+  /** Abreviación de la unidad de medida (p. ej. "lb"); ausente en backends viejos. */
+  unidadAbreviacion?: string | null
+  /** Si el producto se vende por peso y admite cantidades con decimales. */
+  permiteFraccion?: boolean
 }
 
 /**

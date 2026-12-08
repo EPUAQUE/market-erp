@@ -108,7 +108,9 @@ class IsarLocalStore implements LocalStore {
                 ..precioVenta = p.precioVenta.toString()
                 ..existenciaActual = p.existenciaActual.toString()
                 ..permitirVenta = p.permitirVenta
-                ..categoriaId = p.categoriaId,
+                ..categoriaId = p.categoriaId
+                ..permiteFraccion = p.permiteFraccion
+                ..unidadAbreviacion = p.unidadAbreviacion,
             )
             .toList(),
       );
@@ -134,6 +136,8 @@ class IsarLocalStore implements LocalStore {
             existenciaActual: Decimal.parse(l.existenciaActual),
             permitirVenta: l.permitirVenta,
             categoriaId: l.categoriaId,
+            permiteFraccion: l.permiteFraccion ?? false,
+            unidadAbreviacion: l.unidadAbreviacion,
           ),
         )
         .toList();
@@ -152,7 +156,9 @@ class IsarLocalStore implements LocalStore {
               ..productoId = l.productoId
               ..nombre = l.nombre
               ..precioUnitario = l.precioUnitario.toString()
-              ..cantidad = l.cantidad.toString(),
+              ..cantidad = l.cantidad.toString()
+              ..permiteFraccion = l.permiteFraccion
+              ..unidadAbreviacion = l.unidadAbreviacion,
           )
           .toList()
       ..metodoPago = venta.metodoPago
@@ -486,7 +492,9 @@ class IsarLocalStore implements LocalStore {
       productoId: l.productoId,
       nombre: l.nombre,
       precioUnitario: Decimal.parse(l.precioUnitario),
-      cantidad: int.parse(l.cantidad),
+      cantidad: Decimal.parse(l.cantidad),
+      permiteFraccion: l.permiteFraccion ?? false,
+      unidadAbreviacion: l.unidadAbreviacion,
     );
   }
 

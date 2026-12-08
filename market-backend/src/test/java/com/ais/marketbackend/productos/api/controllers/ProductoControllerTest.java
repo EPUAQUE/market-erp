@@ -120,6 +120,8 @@ class ProductoControllerTest {
     @Test
     void subirImagenDevuelveElProductoConLaNuevaUrl() throws Exception {
         MockMultipartFile archivo = new MockMultipartFile("archivo", "foto.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        when(productoService.obtener(1L)).thenReturn(new ProductoResumen(1L, "P001", null, "Leche", null, null, 1L, 2L, 3L,
+                "/api/v1/productos/imagenes/vieja.jpg", true));
         when(imagenAlmacenamientoService.guardar(any())).thenReturn("/api/v1/productos/imagenes/abc.jpg");
         when(productoService.actualizarImagen(1L, "/api/v1/productos/imagenes/abc.jpg")).thenReturn(
                 new ProductoResumen(1L, "P001", null, "Leche", null, null, 1L, 2L, 3L,
@@ -128,16 +130,46 @@ class ProductoControllerTest {
         mockMvc.perform(multipart("/api/v1/productos/1/imagen").file(archivo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.imagenUrl").value("/api/v1/productos/imagenes/abc.jpg"));
+        org.mockito.Mockito.verify(imagenAlmacenamientoService).eliminar("/api/v1/productos/imagenes/vieja.jpg");
     }
 
     @Test
     void subirImagenConFormatoInvalidoDevuelve400() throws Exception {
         MockMultipartFile archivo = new MockMultipartFile("archivo", "doc.pdf", "application/pdf", new byte[]{1});
+        when(productoService.obtener(1L)).thenReturn(new ProductoResumen(1L, "P001", null, "Leche", null, null, 1L, 2L, 3L,
+                null, true));
         when(imagenAlmacenamientoService.guardar(any())).thenThrow(
                 new ImagenInvalidaException("Formato no permitido — use JPG, PNG o WEBP."));
 
         mockMvc.perform(multipart("/api/v1/productos/1/imagen").file(archivo))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("IMAGEN_INVALIDA"));
+    }
+    @Test
+    void subirImagenSiFallaAlActualizarBorraLaNuevaYConservaLaAnterior() throws Exception {
+        MockMultipartFile archivo = new MockMultipartFile("archivo", "foto.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        when(productoService.obtener(1L)).thenReturn(new ProductoResumen(1L, "P001", null, "Leche", null, null, 1L, 2L, 3L,
+                "/api/v1/productos/imagenes/vieja.jpg", true));
+        when(imagenAlmacenamientoService.guardar(any())).thenReturn("/api/v1/productos/imagenes/nueva.jpg");
+        when(productoService.actualizarImagen(any(), any()))
+                .thenThrow(new com.ais.marketbackend.shared.exceptions.ResourceNotFoundException("no"));
+
+        mockMvc.perform(multipart("/api/v1/productos/1/imagen").file(archivo))
+                .andExpect(status().isNotFound());
+        org.mockito.Mockito.verify(imagenAlmacenamientoService).eliminar("/api/v1/productos/imagenes/nueva.jpg");
+        org.mockito.Mockito.verify(imagenAlmacenamientoService, org.mockito.Mockito.never())
+                .eliminar("/api/v1/productos/imagenes/vieja.jpg");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "javascript:alert(1)", "data:image/png;base64,AAAA", "texto cualquiera", "/otra/ruta/foto.jpg"})
+    void crearConImagenUrlNoPermitidaDevuelve400(String imagenUrl) throws Exception {
+        mockMvc.perform(post("/api/v1/productos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigoInterno\":\"P001\",\"nombre\":\"Leche\",\"categoriaId\":1,\"marcaId\":2,"
+                                + "\"unidadMedidaId\":3,\"imagenUrl\":\"" + imagenUrl + "\"}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(productoService);
     }
 }

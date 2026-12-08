@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/application/auth_notifier.dart';
 import '../../application/carrito_notifier.dart';
 import '../cobro_sheet.dart';
+import '../dialogo_peso.dart';
+import '../../domain/carrito.dart';
 import 'pos_colors.dart';
 
 /// Columna fija (o contenido del bottom sheet en teléfono, ver
@@ -51,29 +53,51 @@ class ColumnaCarrito extends ConsumerWidget {
                         ),
                         subtitle: modoRapido
                             ? null
-                            : Text('Q ${linea.precioUnitario} c/u'),
+                            : Text(
+                                linea.permiteFraccion
+                                    ? 'Q ${linea.precioUnitario} por ${linea.unidadAbreviacion ?? 'lb'}'
+                                    : 'Q ${linea.precioUnitario} c/u',
+                              ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            IconButton(
-                              icon: const Icon(
-                                Icons.remove_circle_outline,
-                                size: 20,
+                            if (linea.permiteFraccion) ...[
+                              IconButton(
+                                tooltip: 'Quitar',
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                ),
+                                onPressed: () => ref
+                                    .read(carritoProvider.notifier)
+                                    .quitar(linea.productoId),
                               ),
-                              onPressed: () => ref
-                                  .read(carritoProvider.notifier)
-                                  .decrementar(linea.productoId),
-                            ),
-                            Text(linea.cantidad.toString()),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.add_circle_outline,
-                                size: 20,
+                              TextButton(
+                                onPressed: () =>
+                                    _editarPeso(context, ref, linea),
+                                child: Text(linea.cantidadTexto),
                               ),
-                              onPressed: () => ref
-                                  .read(carritoProvider.notifier)
-                                  .incrementar(linea.productoId),
-                            ),
+                            ] else ...[
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.remove_circle_outline,
+                                  size: 20,
+                                ),
+                                onPressed: () => ref
+                                    .read(carritoProvider.notifier)
+                                    .decrementar(linea.productoId),
+                              ),
+                              Text(linea.cantidad.toString()),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.add_circle_outline,
+                                  size: 20,
+                                ),
+                                onPressed: () => ref
+                                    .read(carritoProvider.notifier)
+                                    .incrementar(linea.productoId),
+                              ),
+                            ],
                             Text(
                               'Q ${linea.subtotal}',
                               style: const TextStyle(
@@ -128,4 +152,23 @@ class ColumnaCarrito extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Cambia el peso de una línea vendida por libra (tocar "0.25 lb").
+Future<void> _editarPeso(
+  BuildContext context,
+  WidgetRef ref,
+  LineaCarrito linea,
+) async {
+  final libras = await pedirPeso(
+    context,
+    nombreProducto: linea.nombre,
+    precioPorLibra: linea.precioUnitario,
+    unidadAbreviacion: linea.unidadAbreviacion ?? 'lb',
+    librasIniciales: linea.cantidad,
+  );
+  if (libras == null || !context.mounted) return;
+  ref
+      .read(carritoProvider.notifier)
+      .actualizarCantidad(linea.productoId, libras);
 }

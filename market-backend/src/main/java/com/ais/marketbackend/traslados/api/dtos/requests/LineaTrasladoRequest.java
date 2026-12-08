@@ -10,6 +10,6 @@ public record LineaTrasladoRequest(
 
         @NotNull(message = "La cantidad es obligatoria")
         @Positive(message = "La cantidad debe ser mayor que cero")
-        @Digits(integer = 12, fraction = 0, message = "La cantidad debe ser un número entero")
+        @Digits(integer = 8, fraction = 4, message = "La cantidad admite hasta 4 decimales")
         BigDecimal cantidad) {
 }

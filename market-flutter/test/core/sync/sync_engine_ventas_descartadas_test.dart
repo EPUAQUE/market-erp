@@ -119,7 +119,7 @@ class _FakeStore extends WebLocalStore {
           productoId: 1,
           nombre: 'Arroz',
           precioUnitario: Decimal.parse('8.50'),
-          cantidad: 2,
+          cantidad: Decimal.fromInt(2),
         ),
       ],
       metodoPago: MetodoPago.efectivo.name,

@@ -22,8 +22,8 @@ class LineaCompraTest {
     }
 
     @Test
-    void cantidadFraccionariaEsInvalida() {
-        assertThatThrownBy(() -> LineaCompra.nueva(1L, new BigDecimal("2.5"), BigDecimal.ONE))
+    void cantidadConMasDeCuatroDecimalesEsInvalida() {
+        assertThatThrownBy(() -> LineaCompra.nueva(1L, new BigDecimal("2.12345"), BigDecimal.ONE))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

@@ -11,6 +11,9 @@ public interface ProductoRepository {
 
     Optional<Producto> findById(Long id);
 
+    /** Igual que {@link #findById}, con bloqueo pesimista de escritura: serializa cambios a la galería del producto. */
+    Optional<Producto> findByIdConBloqueo(Long id);
+
     boolean existsByCodigoInterno(String codigoInterno);
 
     boolean existsByCodigoBarras(String codigoBarras);

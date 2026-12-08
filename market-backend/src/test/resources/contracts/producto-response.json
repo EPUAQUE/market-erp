@@ -9,5 +9,7 @@
   "marcaId": 3,
   "unidadMedidaId": 4,
   "imagenUrl": "https://example.com/img.jpg",
-  "activo": true
+  "activo": true,
+  "unidadAbreviacion": "u",
+  "permiteFraccion": false
 }

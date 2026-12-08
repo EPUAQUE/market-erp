@@ -23,4 +23,9 @@ class ProductoCatalogoIsar {
   late String existenciaActual;
   late bool permitirVenta;
   int? categoriaId;
+
+  /// Nullable: filas guardadas antes de la venta por peso no lo tienen (cambio
+  /// solo aditivo, sin subir `esquemaLocalVersionActual`).
+  bool? permiteFraccion;
+  String? unidadAbreviacion;
 }

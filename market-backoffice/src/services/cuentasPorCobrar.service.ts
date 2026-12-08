@@ -1,6 +1,6 @@
 import { apiClient } from '@/services/http/ApiClient'
 import { API_ENDPOINTS } from '@/config/endpoints'
-import type { CuentaPorCobrar } from '@/types/cuentaPorCobrar'
+import type { CuentaPorCobrar, MetodoPagoCobro } from '@/types/cuentaPorCobrar'
 import type { Pagina } from '@/types/pagina'
 
 class CuentasPorCobrarService {
@@ -11,8 +11,18 @@ class CuentasPorCobrarService {
     })
   }
 
-  registrarCobro(tiendaId: number, id: number, monto: string) {
-    return apiClient.post<CuentaPorCobrar>(API_ENDPOINTS.cuentasPorCobrar.cobros(tiendaId, id), { monto })
+  registrarCobro(
+    tiendaId: number,
+    id: number,
+    monto: string,
+    metodoPago: MetodoPagoCobro,
+    correlationId: string,
+  ) {
+    return apiClient.post<CuentaPorCobrar>(API_ENDPOINTS.cuentasPorCobrar.cobros(tiendaId, id), {
+      monto,
+      metodoPago,
+      correlationId,
+    })
   }
 
   anular(tiendaId: number, id: number) {

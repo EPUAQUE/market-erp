@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Clave de idempotencia del pago (doble clic o respuesta perdida no lo
+         registran dos veces). Nullable, sin backfill: los registros viejos no
+         tenían clave. Única por cuenta; varios NULL conviven sin problema. -->
+    <changeSet id="cuentasporpagar-004-correlation-id" author="market-backend">
+        <addColumn tableName="pago">
+            <column name="correlation_id" type="VARCHAR(100)"/>
+        </addColumn>
+        <addUniqueConstraint
+                tableName="pago" columnNames="cuenta_por_pagar_id, correlation_id"
+                constraintName="ux_pago_cuenta_correlation_id"/>
+    </changeSet>
+</databaseChangeLog>

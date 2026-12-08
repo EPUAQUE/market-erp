@@ -51,6 +51,19 @@ class WebLocalStore implements LocalStore {
   Future<int> contarVentasPendientes() async => 0;
 
   @override
+  Future<void> descartarVentaPendiente(int id, DateTime descartadaEn) async {}
+
+  @override
+  Future<List<VentaDescartadaLocal>> listarVentasDescartadas() async =>
+      const [];
+
+  @override
+  Future<void> eliminarVentaDescartada(int id) async {}
+
+  @override
+  Future<int> contarVentasDescartadas() async => 0;
+
+  @override
   Future<void> encolarMovimientoCajaPendiente(
     NuevoMovimientoCajaPendiente movimiento,
   ) async {

@@ -4,6 +4,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/paginacion.dart';
 import '../domain/carrito.dart';
 import 'venta.dart';
+import 'venta_pendiente_local.dart';
 
 class VentaApi {
   VentaApi(this._client);
@@ -64,6 +65,39 @@ class VentaApi {
       parser: (data) => Venta.fromJson(data as Map<String, dynamic>),
     );
   }
+
+  /// Deja la venta offline descartada en el historial del backend (auditoría,
+  /// visible en el backoffice en "Ventas descartadas"). Idempotente por
+  /// `correlationId`: reenviarla no la duplica.
+  Future<void> registrarDescartada(VentaDescartadaLocal venta) {
+    return _client.post<void>(
+      '/api/v1/ventas/tiendas/${venta.tiendaId}/descartadas-offline',
+      data: {
+        'correlationId': venta.correlationId,
+        'total': venta.total.toString(),
+        'metodoPago': venta.metodoPago.toUpperCase(),
+        'creadaEn': venta.creadaEn.toUtc().toIso8601String(),
+        'descartadaEn': venta.descartadaEn.toUtc().toIso8601String(),
+        'motivo': ?_recortar(venta.motivo, 500),
+        'lineas': venta.lineas
+            .map(
+              (l) => {
+                'productoId': l.productoId,
+                'nombre': _recortar(l.nombre, 200),
+                'cantidad': l.cantidad.toString(),
+                'precioUnitario': l.precioUnitario.toString(),
+              },
+            )
+            .toList(),
+      },
+      parser: (_) {},
+    );
+  }
+
+  static String? _recortar(String? texto, int maximo) =>
+      texto == null || texto.length <= maximo
+      ? texto
+      : texto.substring(0, maximo);
 
   /// Usado por `SyncEngine` para distinguir, tras un `ESTADO_VENTA_INVALIDO`
   /// de [completar], si la venta ya quedó `COMPLETADA` de verdad (el

@@ -44,6 +44,32 @@ class VentaPendienteLocal {
   final String? mensajeError;
 }
 
+/// Venta offline descartada a mano, pendiente de avisarle al backend para
+/// que quede en su historial (ver `VentaDescartadaIsar`).
+class VentaDescartadaLocal {
+  const VentaDescartadaLocal({
+    required this.id,
+    required this.correlationId,
+    required this.tiendaId,
+    required this.lineas,
+    required this.metodoPago,
+    required this.total,
+    required this.motivo,
+    required this.creadaEn,
+    required this.descartadaEn,
+  });
+
+  final int id;
+  final String correlationId;
+  final int tiendaId;
+  final List<LineaCarrito> lineas;
+  final String metodoPago;
+  final Decimal total;
+  final String? motivo;
+  final DateTime creadaEn;
+  final DateTime descartadaEn;
+}
+
 /// Datos de una venta nueva por encolar — sin `id` todavía (lo asigna el
 /// `LocalStore` al guardarla).
 class NuevaVentaPendiente {

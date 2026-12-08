@@ -11,7 +11,12 @@ public interface CuentaPorCobrarService {
     /** Usado por otros módulos (Ventas) al completar una venta — no se expone como creación manual vía API. */
     CuentaPorCobrarResumen crear(Long ventaId, Long clienteId, Long tiendaId, BigDecimal montoOriginal);
 
-    CuentaPorCobrarResumen registrarCobro(Long tiendaId, Long id, BigDecimal monto, MetodoPago metodoPago);
+    /**
+     * {@code correlationId} opcional: con él, reenviar el mismo abono (doble clic,
+     * respuesta perdida) devuelve la cuenta sin registrarlo de nuevo.
+     */
+    CuentaPorCobrarResumen registrarCobro(
+            Long tiendaId, Long id, BigDecimal monto, MetodoPago metodoPago, String correlationId);
 
     CuentaPorCobrarResumen anular(Long tiendaId, Long id);
 

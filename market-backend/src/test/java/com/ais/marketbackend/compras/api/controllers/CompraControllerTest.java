@@ -3,6 +3,7 @@ package com.ais.marketbackend.compras.api.controllers;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -55,7 +56,7 @@ class CompraControllerTest {
 
     @Test
     void crearDevuelve201() throws Exception {
-        when(compraService.crear(eq(1L), eq(2L), anyList())).thenReturn(resumen(5L, EstadoCompra.BORRADOR));
+        when(compraService.crear(eq(1L), eq(2L), anyList(), isNull())).thenReturn(resumen(5L, EstadoCompra.BORRADOR));
 
         mockMvc.perform(post("/api/v1/compras/tiendas/1")
                         .contentType(MediaType.APPLICATION_JSON)

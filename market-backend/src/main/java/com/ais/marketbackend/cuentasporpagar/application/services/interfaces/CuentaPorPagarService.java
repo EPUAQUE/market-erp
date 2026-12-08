@@ -10,7 +10,8 @@ public interface CuentaPorPagarService {
     /** Usado por otros módulos (Compras) al recibir una compra — no se expone como creación manual vía API. */
     CuentaPorPagarResumen crear(Long compraId, Long proveedorId, Long tiendaId, BigDecimal montoOriginal);
 
-    CuentaPorPagarResumen registrarPago(Long tiendaId, Long id, BigDecimal monto);
+    /** {@code correlationId} opcional: con él, reenviar el mismo pago no lo duplica. */
+    CuentaPorPagarResumen registrarPago(Long tiendaId, Long id, BigDecimal monto, String correlationId);
 
     CuentaPorPagarResumen anular(Long tiendaId, Long id);
 

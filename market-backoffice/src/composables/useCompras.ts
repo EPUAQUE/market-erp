@@ -42,11 +42,18 @@ export function useCompras() {
     }
   }
 
-  async function crear(tiendaId: number, proveedorId: number, lineas: DatosLineaCompra[]): Promise<boolean> {
+  /** `correlationId`: uno por formulario (ver useVentas.crear). */
+  async function crear(
+    tiendaId: number,
+    proveedorId: number,
+    lineas: DatosLineaCompra[],
+    correlationId: string,
+  ): Promise<boolean> {
+    if (saveLoading.value) return false
     saveLoading.value = true
     saveError.value = null
     try {
-      await comprasService.crear(tiendaId, proveedorId, lineas)
+      await comprasService.crear(tiendaId, proveedorId, lineas, correlationId)
       await cargar(tiendaId)
       return true
     } catch (error) {

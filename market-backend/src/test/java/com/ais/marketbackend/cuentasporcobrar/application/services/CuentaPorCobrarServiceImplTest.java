@@ -62,7 +62,7 @@ class CuentaPorCobrarServiceImplTest {
         CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        assertThatThrownBy(() -> cuentaPorCobrarService.registrarCobro(99L, 9L, BigDecimal.TEN, MetodoPago.EFECTIVO))
+        assertThatThrownBy(() -> cuentaPorCobrarService.registrarCobro(99L, 9L, BigDecimal.TEN, MetodoPago.EFECTIVO, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -72,7 +72,7 @@ class CuentaPorCobrarServiceImplTest {
         when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
         CuentaPorCobrarResumen resumen =
-                cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO);
+                cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, null);
 
         assertThat(resumen.saldoPendiente()).isEqualByComparingTo(new BigDecimal("70.00"));
     }
@@ -82,7 +82,7 @@ class CuentaPorCobrarServiceImplTest {
         CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
-        cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO);
+        cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, null);
 
         org.mockito.Mockito.verify(cajaService).registrarIngresoEfectivo(
                 3L, "Cobro cuenta por cobrar #9 (EFECTIVO)", new BigDecimal("30.00"));
@@ -111,12 +111,25 @@ class CuentaPorCobrarServiceImplTest {
     }
 
     @Test
+    void reintentoConElMismoCorrelationIdNoDuplicaElIngresoEnCaja() {
+        CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
+        cuenta.registrarCobro(new BigDecimal("30.00"), MetodoPago.EFECTIVO, "k1");
+        when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
+
+        var resumen = cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, " k1 ");
+
+        assertThat(resumen.saldoPendiente()).isEqualByComparingTo(new BigDecimal("70.00"));
+        org.mockito.Mockito.verifyNoInteractions(cajaService);
+        org.mockito.Mockito.verify(cuentaPorCobrarRepository, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void registrarCobroQueExcedeElSaldoLanzaExcepcion() {
         CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
         assertThatThrownBy(
-                        () -> cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("200.00"), MetodoPago.EFECTIVO))
+                        () -> cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("200.00"), MetodoPago.EFECTIVO, null))
                 .isInstanceOf(CobroExcedeSaldoException.class);
     }
 

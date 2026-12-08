@@ -7,6 +7,7 @@ import com.ais.marketbackend.cuentasporcobrar.application.services.interfaces.Cu
 import com.ais.marketbackend.cuentasporcobrar.domain.model.CuentaPorCobrar;
 import com.ais.marketbackend.cuentasporcobrar.domain.model.MetodoPago;
 import com.ais.marketbackend.cuentasporcobrar.domain.repository.CuentaPorCobrarRepository;
+import com.ais.marketbackend.shared.api.ClavesIdempotencia;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import java.math.BigDecimal;
@@ -41,9 +42,14 @@ public class CuentaPorCobrarServiceImpl implements CuentaPorCobrarService {
 
     @Override
     @Transactional
-    public CuentaPorCobrarResumen registrarCobro(Long tiendaId, Long id, BigDecimal monto, MetodoPago metodoPago) {
+    public CuentaPorCobrarResumen registrarCobro(
+            Long tiendaId, Long id, BigDecimal monto, MetodoPago metodoPago, String correlationId) {
+        // El bloqueo de la cuenta serializa los reintentos con la misma clave: el
+        // segundo ve el cobro del primero y no lo duplica.
         CuentaPorCobrar cuenta = obtenerConBloqueoORequerida(tiendaId, id);
-        cuenta.registrarCobro(monto, metodoPago);
+        if (!cuenta.registrarCobro(monto, metodoPago, ClavesIdempotencia.normalizar(correlationId))) {
+            return toResumen(cuenta);
+        }
         CuentaPorCobrarResumen resumen = toResumen(cuentaPorCobrarRepository.save(cuenta));
         // Solo el efectivo entra a la gaveta (y exige caja abierta: si no, el cobro
         // entero se revierte). Tarjeta/transferencia no generan movimiento de caja.

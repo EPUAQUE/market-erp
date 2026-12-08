@@ -35,15 +35,16 @@ describe('comprasService', () => {
     })
   })
 
-  it('crear envía proveedorId y líneas a la ruta de la tienda', async () => {
+  it('crear envía proveedorId, líneas y la clave de idempotencia a la ruta de la tienda', async () => {
     vi.mocked(apiClient.post).mockResolvedValue({})
     const lineas = [{ productoId: 1, cantidad: '10', costoUnitario: '5.00' }]
 
-    await comprasService.crear(1, 2, lineas)
+    await comprasService.crear(1, 2, lineas, 'k1')
 
     expect(apiClient.post).toHaveBeenCalledWith(API_ENDPOINTS.compras.porTienda(1), {
       proveedorId: 2,
       lineas,
+      correlationId: 'k1',
     })
   })
 

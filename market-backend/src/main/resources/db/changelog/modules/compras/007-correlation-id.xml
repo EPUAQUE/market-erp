@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Clave de idempotencia de la compra (doble clic o respuesta perdida no
+         crean otra). Nullable, sin backfill. Única por tienda, igual que
+         ventas/006; varios NULL conviven sin problema. Número 007: el 006 lo
+         usa compras/006-cantidad-fraccionaria (venta por peso). -->
+    <changeSet id="compras-007-correlation-id" author="market-backend">
+        <addColumn tableName="compra">
+            <column name="correlation_id" type="VARCHAR(100)"/>
+        </addColumn>
+        <addUniqueConstraint
+                tableName="compra" columnNames="tienda_id, correlation_id"
+                constraintName="ux_compra_tienda_correlation_id"/>
+    </changeSet>
+</databaseChangeLog>

@@ -23,9 +23,17 @@ public class Compra {
     private final Instant fecha;
     private EstadoCompra estado;
     private final List<LineaCompra> lineas;
+    /** Clave de idempotencia del cliente; {@code null} en compras viejas o sin clave. */
+    private final String correlationId;
 
     public Compra(
             Long id, Long proveedorId, Long tiendaId, Instant fecha, EstadoCompra estado, List<LineaCompra> lineas) {
+        this(id, proveedorId, tiendaId, fecha, estado, lineas, null);
+    }
+
+    public Compra(
+            Long id, Long proveedorId, Long tiendaId, Instant fecha, EstadoCompra estado, List<LineaCompra> lineas,
+            String correlationId) {
         this.id = id;
         this.proveedorId = Objects.requireNonNull(proveedorId, "proveedorId");
         this.tiendaId = Objects.requireNonNull(tiendaId, "tiendaId");
@@ -36,10 +44,35 @@ public class Compra {
             throw new CompraSinLineasException();
         }
         this.lineas = new ArrayList<>(lineas);
+        this.correlationId = correlationId;
     }
 
     public static Compra nueva(Long proveedorId, Long tiendaId, List<LineaCompra> lineas) {
-        return new Compra(null, proveedorId, tiendaId, Instant.now(), EstadoCompra.BORRADOR, lineas);
+        return nueva(proveedorId, tiendaId, lineas, null);
+    }
+
+    public static Compra nueva(Long proveedorId, Long tiendaId, List<LineaCompra> lineas, String correlationId) {
+        return new Compra(null, proveedorId, tiendaId, Instant.now(), EstadoCompra.BORRADOR, lineas, correlationId);
+    }
+
+    /**
+     * Un reintento con la misma clave debe traer el mismo proveedor y las mismas
+     * líneas (producto, cantidad y costo, en el mismo orden).
+     */
+    public boolean coincideCon(Long proveedorId, List<LineaCompra> otras) {
+        if (!this.proveedorId.equals(proveedorId) || lineas.size() != otras.size()) {
+            return false;
+        }
+        for (int i = 0; i < lineas.size(); i++) {
+            LineaCompra a = lineas.get(i);
+            LineaCompra b = otras.get(i);
+            if (!a.getProductoId().equals(b.getProductoId())
+                    || a.getCantidad().compareTo(b.getCantidad()) != 0
+                    || a.getCostoUnitario().compareTo(b.getCostoUnitario()) != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public void recibir() {
@@ -85,5 +118,9 @@ public class Compra {
 
     public List<LineaCompra> getLineas() {
         return List.copyOf(lineas);
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
     }
 }

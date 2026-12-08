@@ -36,4 +36,7 @@ public class UnidadMedidaEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "estado", nullable = false, length = 20)
     private EstadoUnidadMedida estado;
+
+    @Column(name = "permite_fraccion", nullable = false)
+    private boolean permiteFraccion;
 }

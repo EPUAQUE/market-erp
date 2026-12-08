@@ -44,12 +44,17 @@ public class CobroEntity {
     @Column(name = "metodo_pago", length = 20)
     private MetodoPago metodoPago;
 
+    @Column(name = "correlation_id", length = 100)
+    private String correlationId;
+
     public CobroEntity(
-            Long id, CuentaPorCobrarEntity cuenta, Instant fecha, BigDecimal monto, MetodoPago metodoPago) {
+            Long id, CuentaPorCobrarEntity cuenta, Instant fecha, BigDecimal monto, MetodoPago metodoPago,
+            String correlationId) {
         this.id = id;
         this.cuenta = cuenta;
         this.fecha = fecha;
         this.monto = monto;
         this.metodoPago = metodoPago;
+        this.correlationId = correlationId;
     }
 }

@@ -20,4 +20,6 @@ public interface CompraJpaRepository extends JpaRepository<CompraEntity, Long> {
     List<CompraEntity> findByTiendaId(Long tiendaId);
 
     Page<CompraEntity> findByTiendaId(Long tiendaId, Pageable pageable);
+
+    Optional<CompraEntity> findByTiendaIdAndCorrelationId(Long tiendaId, String correlationId);
 }

@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { cuentasPorCobrarService } from '@/services/cuentasPorCobrar.service'
 import { ApiClientError } from '@/services/http/ApiClient'
-import type { CuentaPorCobrar } from '@/types/cuentaPorCobrar'
+import type { CuentaPorCobrar, MetodoPagoCobro } from '@/types/cuentaPorCobrar'
 
 export function useCuentasPorCobrar() {
   const items = ref<CuentaPorCobrar[]>([])
@@ -46,15 +46,28 @@ export function useCuentasPorCobrar() {
     if (tiendaActual !== null) await cargar(tiendaActual)
   }
 
-  async function registrarCobro(tiendaId: number, cuenta: CuentaPorCobrar, monto: string): Promise<boolean> {
+  /** Mientras corre, la vista debe bloquear el botón (doble clic = doble cobro). */
+  const enviando = ref(false)
+
+  async function registrarCobro(
+    tiendaId: number,
+    cuenta: CuentaPorCobrar,
+    monto: string,
+    metodoPago: MetodoPagoCobro,
+    correlationId: string,
+  ): Promise<boolean> {
+    if (enviando.value) return false
+    enviando.value = true
     listError.value = null
     try {
-      await cuentasPorCobrarService.registrarCobro(tiendaId, cuenta.id, monto)
+      await cuentasPorCobrarService.registrarCobro(tiendaId, cuenta.id, monto, metodoPago, correlationId)
       await recargar()
       return true
     } catch (error) {
       listError.value = error instanceof ApiClientError ? error.message : 'No se pudo registrar el cobro.'
       return false
+    } finally {
+      enviando.value = false
     }
   }
 
@@ -78,6 +91,7 @@ export function useCuentasPorCobrar() {
     totalPaginas,
     cargar,
     registrarCobro,
+    enviando,
     anular,
   }
 }

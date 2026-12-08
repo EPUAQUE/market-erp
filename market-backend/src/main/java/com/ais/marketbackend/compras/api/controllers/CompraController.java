@@ -54,7 +54,8 @@ public class CompraController {
         List<NuevaLineaCompra> lineas = request.lineas().stream()
                 .map(l -> new NuevaLineaCompra(l.productoId(), l.cantidad(), l.costoUnitario()))
                 .toList();
-        CompraResponse creada = mapper.toResponse(compraService.crear(tiendaId, request.proveedorId(), lineas));
+        CompraResponse creada = mapper.toResponse(compraService.crear(
+                tiendaId, request.proveedorId(), lineas, request.correlationId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 

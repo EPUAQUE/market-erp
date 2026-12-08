@@ -80,8 +80,15 @@ describe('useVentas', () => {
     // la última cargar() — replica el flujo real: la vista siempre carga antes de crear.
     await cargar(1)
 
-    const ok = await crear(1, 2, [{ productoId: 10, cantidad: '2', precioUnitario: '8.50' }], 'EFECTIVO')
+    const ok = await crear(
+      1,
+      2,
+      [{ productoId: 10, cantidad: '2', precioUnitario: '8.50' }],
+      'EFECTIVO',
+      'k1',
+    )
 
+    expect(ventasService.crear).toHaveBeenCalledWith(1, 2, expect.any(Array), 'EFECTIVO', 'k1')
     expect(ok).toBe(true)
     expect(ventasService.listarPorTienda).toHaveBeenCalledWith(1, 0, 10, expect.any(AbortSignal))
     expect(items.value).toHaveLength(1)
@@ -97,7 +104,7 @@ describe('useVentas', () => {
     )
     const { crear, saveError } = useVentas()
 
-    const ok = await crear(1, 2, [], 'CREDITO')
+    const ok = await crear(1, 2, [], 'CREDITO', 'k1')
 
     expect(ok).toBe(false)
     expect(saveError.value).toBe('Límite de crédito excedido')

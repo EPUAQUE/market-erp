@@ -9,6 +9,7 @@ import com.ais.marketbackend.cuentasporpagar.application.services.interfaces.Cue
 import com.ais.marketbackend.cuentasporpagar.domain.model.CuentaPorPagar;
 import com.ais.marketbackend.cuentasporpagar.domain.model.Pago;
 import com.ais.marketbackend.cuentasporpagar.domain.repository.CuentaPorPagarRepository;
+import com.ais.marketbackend.shared.api.ClavesIdempotencia;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import java.math.BigDecimal;
@@ -44,9 +45,12 @@ public class CuentaPorPagarServiceImpl implements CuentaPorPagarService {
     @Transactional
     @Auditable(accion = "CUENTA_POR_PAGAR_PAGO", entidad = "CUENTA_POR_PAGAR", tiendaIdParam = "tiendaId",
             entidadIdParam = "id")
-    public CuentaPorPagarResumen registrarPago(Long tiendaId, Long id, BigDecimal monto) {
+    public CuentaPorPagarResumen registrarPago(Long tiendaId, Long id, BigDecimal monto, String correlationId) {
+        // El bloqueo serializa los reintentos con la misma clave (ver CuentaPorCobrarServiceImpl).
         CuentaPorPagar cuenta = obtenerConBloqueoORequerida(tiendaId, id);
-        cuenta.registrarPago(monto);
+        if (!cuenta.registrarPago(monto, ClavesIdempotencia.normalizar(correlationId))) {
+            return toResumen(cuenta);
+        }
         CuentaPorPagarResumen resumen = toResumen(cuentaPorPagarRepository.save(cuenta));
         cajaService.registrarMovimientoSiHayAbierta(
                 tiendaId, TipoMovimientoCaja.EGRESO, "Pago cuenta por pagar #" + id, monto);

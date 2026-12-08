@@ -3,6 +3,7 @@ package com.ais.marketbackend.cuentasporpagar.domain.model;
 import com.ais.marketbackend.cuentasporpagar.domain.exception.CuentaConPagosException;
 import com.ais.marketbackend.cuentasporpagar.domain.exception.EstadoCuentaPorPagarInvalidoException;
 import com.ais.marketbackend.cuentasporpagar.domain.exception.PagoExcedeSaldoException;
+import com.ais.marketbackend.shared.exceptions.ClaveIdempotenciaReutilizadaException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -63,17 +64,41 @@ public class CuentaPorPagar {
     }
 
     public void registrarPago(BigDecimal monto) {
+        registrarPago(monto, null);
+    }
+
+    /**
+     * Con {@code correlationId} el pago es idempotente: si ya hay un pago con esa
+     * clave y el mismo monto, no se aplica de nuevo y devuelve {@code false} (el
+     * llamador no debe registrar el egreso en caja otra vez). Se revisa antes del
+     * estado, para que el reintento del pago que dejó la cuenta PAGADA responda bien.
+     * La misma clave con otro monto es un error del cliente (409).
+     *
+     * @return {@code true} si se registró un pago nuevo.
+     */
+    public boolean registrarPago(BigDecimal monto, String correlationId) {
+        if (correlationId != null) {
+            for (Pago existente : pagos) {
+                if (correlationId.equals(existente.getCorrelationId())) {
+                    if (existente.getMonto().compareTo(monto) != 0) {
+                        throw new ClaveIdempotenciaReutilizadaException(correlationId, "un pago");
+                    }
+                    return false;
+                }
+            }
+        }
         if (estado != EstadoCuentaPorPagar.PENDIENTE) {
             throw new EstadoCuentaPorPagarInvalidoException(estado);
         }
         if (monto.compareTo(saldoPendiente) > 0) {
             throw new PagoExcedeSaldoException();
         }
-        this.pagos.add(Pago.nuevo(monto));
+        this.pagos.add(Pago.nuevo(monto, correlationId));
         this.saldoPendiente = saldoPendiente.subtract(monto);
         if (saldoPendiente.signum() == 0) {
             this.estado = EstadoCuentaPorPagar.PAGADA;
         }
+        return true;
     }
 
     public void anular() {

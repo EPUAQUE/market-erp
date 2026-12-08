@@ -27,4 +27,6 @@ public interface CompraRepository {
     List<Compra> findByTiendaId(Long tiendaId);
 
     Pagina<Compra> findByTiendaId(Long tiendaId, int pagina, int tamano);
+
+    Optional<Compra> findByTiendaIdAndCorrelationId(Long tiendaId, String correlationId);
 }

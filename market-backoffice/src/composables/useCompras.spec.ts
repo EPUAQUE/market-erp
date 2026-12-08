@@ -76,8 +76,9 @@ describe('useCompras', () => {
     })
     const { crear, items } = useCompras()
 
-    const ok = await crear(1, 2, [{ productoId: 10, cantidad: '10', costoUnitario: '5.00' }])
+    const ok = await crear(1, 2, [{ productoId: 10, cantidad: '10', costoUnitario: '5.00' }], 'k1')
 
+    expect(comprasService.crear).toHaveBeenCalledWith(1, 2, expect.any(Array), 'k1')
     expect(ok).toBe(true)
     expect(comprasService.listarPorTienda).toHaveBeenCalledWith(1, 0, 10, expect.any(AbortSignal))
     expect(items.value).toHaveLength(1)
@@ -89,7 +90,7 @@ describe('useCompras', () => {
     )
     const { crear, saveError } = useCompras()
 
-    const ok = await crear(1, 2, [])
+    const ok = await crear(1, 2, [], 'k1')
 
     expect(ok).toBe(false)
     expect(saveError.value).toBe('Referencia inválida')

@@ -37,10 +37,15 @@ public class PagoEntity {
     @Column(name = "monto", nullable = false, precision = 12, scale = 2)
     private BigDecimal monto;
 
-    public PagoEntity(Long id, CuentaPorPagarEntity cuenta, Instant fecha, BigDecimal monto) {
+    @Column(name = "correlation_id", length = 100)
+    private String correlationId;
+
+    public PagoEntity(
+            Long id, CuentaPorPagarEntity cuenta, Instant fecha, BigDecimal monto, String correlationId) {
         this.id = id;
         this.cuenta = cuenta;
         this.fecha = fecha;
         this.monto = monto;
+        this.correlationId = correlationId;
     }
 }

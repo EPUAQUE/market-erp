@@ -42,6 +42,11 @@ public class CompraRepositoryAdapter implements CompraRepository {
     }
 
     @Override
+    public Optional<Compra> findByTiendaIdAndCorrelationId(Long tiendaId, String correlationId) {
+        return jpaRepository.findByTiendaIdAndCorrelationId(tiendaId, correlationId).map(mapper::toDomain);
+    }
+
+    @Override
     public Optional<Compra> findByIdConBloqueo(Long id) {
         return jpaRepository.findByIdConBloqueo(id).map(mapper::toDomain);
     }

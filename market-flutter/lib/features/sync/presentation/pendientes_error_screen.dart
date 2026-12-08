@@ -108,7 +108,8 @@ class _ItemCard extends ConsumerWidget {
         title: const Text('Descartar'),
         content: Text(
           '¿Descartar "${item.titulo}"? Esta acción no se puede deshacer — '
-          'se pierde por completo, no vuelve a intentarse.',
+          'no vuelve a intentarse.'
+          '${item.tipo == TipoPendiente.venta ? '\n\nQuedará registrada a tu nombre en el historial de ventas descartadas.' : ''}',
         ),
         actions: [
           TextButton(

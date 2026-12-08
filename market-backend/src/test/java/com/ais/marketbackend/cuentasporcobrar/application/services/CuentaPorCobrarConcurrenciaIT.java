@@ -143,7 +143,7 @@ class CuentaPorCobrarConcurrenciaIT {
 
     private boolean cobrarSiEsPosible(Long cuentaId) {
         try {
-            cuentaPorCobrarService.registrarCobro(tiendaId, cuentaId, new BigDecimal("60.00"), MetodoPago.EFECTIVO);
+            cuentaPorCobrarService.registrarCobro(tiendaId, cuentaId, new BigDecimal("60.00"), MetodoPago.EFECTIVO, null);
             return true;
         } catch (CobroExcedeSaldoException e) {
             return false;

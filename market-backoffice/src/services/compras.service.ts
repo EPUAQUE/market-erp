@@ -17,8 +17,12 @@ class ComprasService {
     })
   }
 
-  crear(tiendaId: number, proveedorId: number, lineas: DatosLineaCompra[]) {
-    return apiClient.post<Compra>(API_ENDPOINTS.compras.porTienda(tiendaId), { proveedorId, lineas })
+  crear(tiendaId: number, proveedorId: number, lineas: DatosLineaCompra[], correlationId: string) {
+    return apiClient.post<Compra>(API_ENDPOINTS.compras.porTienda(tiendaId), {
+      proveedorId,
+      lineas,
+      correlationId,
+    })
   }
 
   recibir(tiendaId: number, id: number) {

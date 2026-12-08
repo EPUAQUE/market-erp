@@ -98,7 +98,7 @@ class CuentaPorPagarConcurrenciaIT {
                 "NIT" + (System.nanoTime() % 100_000_000L), "Proveedor de prueba CxP", null, null, null);
         CompraResumen compra = compraService.crear(
                 tiendaId, proveedor.id(),
-                List.of(new NuevaLineaCompra(producto.id(), BigDecimal.ONE, new BigDecimal("100.00"))));
+                List.of(new NuevaLineaCompra(producto.id(), BigDecimal.ONE, new BigDecimal("100.00"))), null);
 
         CuentaPorPagarResumen cuenta =
                 cuentaPorPagarService.crear(compra.id(), proveedor.id(), tiendaId, new BigDecimal("100.00"));
@@ -123,7 +123,7 @@ class CuentaPorPagarConcurrenciaIT {
 
     private boolean pagarSiEsPosible(Long cuentaId) {
         try {
-            cuentaPorPagarService.registrarPago(tiendaId, cuentaId, new BigDecimal("60.00"));
+            cuentaPorPagarService.registrarPago(tiendaId, cuentaId, new BigDecimal("60.00"), null);
             return true;
         } catch (PagoExcedeSaldoException e) {
             return false;

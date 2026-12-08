@@ -3,6 +3,7 @@ package com.ais.marketbackend.cuentasporcobrar.domain.model;
 import com.ais.marketbackend.cuentasporcobrar.domain.exception.CobroExcedeSaldoException;
 import com.ais.marketbackend.cuentasporcobrar.domain.exception.CuentaConCobrosException;
 import com.ais.marketbackend.cuentasporcobrar.domain.exception.EstadoCuentaPorCobrarInvalidoException;
+import com.ais.marketbackend.shared.exceptions.ClaveIdempotenciaReutilizadaException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -63,17 +64,41 @@ public class CuentaPorCobrar {
     }
 
     public void registrarCobro(BigDecimal monto, MetodoPago metodoPago) {
+        registrarCobro(monto, metodoPago, null);
+    }
+
+    /**
+     * Con {@code correlationId} el cobro es idempotente: si ya hay un cobro con esa clave
+     * y el mismo monto y método, no se aplica de nuevo y devuelve {@code false} (el
+     * llamador no debe registrar el ingreso en caja otra vez). Se revisa ANTES del
+     * estado: un reintento del abono que dejó la cuenta COBRADA debe responder bien,
+     * no 400. La misma clave con otro monto o método es un error del cliente (409).
+     *
+     * @return {@code true} si se registró un cobro nuevo.
+     */
+    public boolean registrarCobro(BigDecimal monto, MetodoPago metodoPago, String correlationId) {
+        if (correlationId != null) {
+            for (Cobro existente : cobros) {
+                if (correlationId.equals(existente.getCorrelationId())) {
+                    if (existente.getMonto().compareTo(monto) != 0 || existente.getMetodoPago() != metodoPago) {
+                        throw new ClaveIdempotenciaReutilizadaException(correlationId, "un cobro");
+                    }
+                    return false;
+                }
+            }
+        }
         if (estado != EstadoCuentaPorCobrar.PENDIENTE) {
             throw new EstadoCuentaPorCobrarInvalidoException(estado);
         }
         if (monto.compareTo(saldoPendiente) > 0) {
             throw new CobroExcedeSaldoException();
         }
-        this.cobros.add(Cobro.nuevo(monto, metodoPago));
+        this.cobros.add(Cobro.nuevo(monto, metodoPago, correlationId));
         this.saldoPendiente = saldoPendiente.subtract(monto);
         if (saldoPendiente.signum() == 0) {
             this.estado = EstadoCuentaPorCobrar.COBRADA;
         }
+        return true;
     }
 
     public void anular() {

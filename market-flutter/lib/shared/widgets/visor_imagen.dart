@@ -143,7 +143,13 @@ class _VisorGaleriaState extends State<_VisorGaleria> {
                   _conZoom = false;
                 }),
                 itemBuilder: (_, i) => _PaginaZoom(
-                  key: ValueKey(i),
+                  // La clave incluye la foto, no solo la posición: si la lista se
+                  // reemplaza (llega la galería completa), la página i con otra
+                  // foto arranca sin el zoom que tenía la anterior.
+                  key: ValueKey((
+                    i,
+                    _fotos[i].url ?? identityHashCode(_fotos[i].bytes),
+                  )),
                   foto: _fotos[i],
                   alCambiarZoom: (activo) {
                     if (activo != _conZoom) setState(() => _conZoom = activo);

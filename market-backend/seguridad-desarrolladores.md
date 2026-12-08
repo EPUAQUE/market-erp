@@ -203,7 +203,9 @@ contraseña ni su estado — sube `versionSeguridad` y revoca todos sus refresh 
 - El token bucket **se recarga** de forma continua: no hay bloqueos permanentes por
   username.
 - `X-Forwarded-For` **solo** se respeta si la conexión viene de un proxy en
-  `app.security.network.trusted-proxies`.
+  `app.security.network.trusted-proxies` (IP o CIDR, ver
+  `ClienteIpResolver`): se toma la primera IP no confiable leyendo de derecha a
+  izquierda. En `docker-compose.yml` el default son las redes privadas de Docker.
 - La implementación por defecto es **en memoria (una instancia)**. En multi-instancia
   debe registrarse otro bean `LoginRateLimiter` con almacén compartido (p. ej. Redis).
 - Los buckets en memoria (uno por IP y uno por hash de username) se purgan

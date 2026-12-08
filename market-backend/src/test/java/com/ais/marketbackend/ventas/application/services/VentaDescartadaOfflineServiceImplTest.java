@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.ais.marketbackend.auditoria.application.services.interfaces.AuditoriaService;
 import com.ais.marketbackend.auditoria.domain.model.AuditEvent;
 import com.ais.marketbackend.auditoria.domain.model.ResultadoAuditoria;
 import com.ais.marketbackend.auditoria.domain.service.AuditoriaRegistrador;
@@ -22,12 +23,14 @@ import org.mockito.ArgumentCaptor;
 class VentaDescartadaOfflineServiceImplTest {
 
     private AuditoriaRegistrador registrador;
+    private AuditoriaService auditoriaService;
     private VentaDescartadaOfflineServiceImpl service;
 
     @BeforeEach
     void setUp() {
         registrador = mock(AuditoriaRegistrador.class);
-        service = new VentaDescartadaOfflineServiceImpl(registrador);
+        auditoriaService = mock(AuditoriaService.class);
+        service = new VentaDescartadaOfflineServiceImpl(registrador, auditoriaService);
     }
 
     @Test

@@ -1,8 +1,11 @@
 package com.ais.marketbackend.ventas.application.services.impl;
 
+import com.ais.marketbackend.auditoria.application.dtos.AuditEventResumen;
+import com.ais.marketbackend.auditoria.application.services.interfaces.AuditoriaService;
 import com.ais.marketbackend.auditoria.domain.model.AuditEvent;
 import com.ais.marketbackend.auditoria.domain.model.ResultadoAuditoria;
 import com.ais.marketbackend.auditoria.domain.service.AuditoriaRegistrador;
+import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.ventas.application.dtos.DescarteVentaOffline;
 import com.ais.marketbackend.ventas.application.services.interfaces.VentaDescartadaOfflineService;
 import java.math.BigDecimal;
@@ -15,8 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * La venta descartada nunca existió en el backend (no tiene id ni tocó inventario ni
  * caja): lo único que queda es esta fila de auditoría, visible para quien tenga
- * {@code AUDITORIA_VER}. El texto de {@code detalle} es lo que dice la app — el
- * backend no puede verificarlo, solo registra quién lo declaró y cuándo.
+ * {@code VENTAS_DESCARTADAS_VER} (encargados incluidos) o {@code AUDITORIA_VER}. El
+ * texto de {@code detalle} es lo que dice la app — el backend no puede verificarlo,
+ * solo registra quién lo declaró y cuándo.
  */
 @Service
 @RequiredArgsConstructor
@@ -26,6 +30,7 @@ public class VentaDescartadaOfflineServiceImpl implements VentaDescartadaOffline
     static final String ENTIDAD = "VENTA";
 
     private final AuditoriaRegistrador auditoriaRegistrador;
+    private final AuditoriaService auditoriaService;
 
     @Override
     @Transactional
@@ -36,6 +41,11 @@ public class VentaDescartadaOfflineServiceImpl implements VentaDescartadaOffline
         auditoriaRegistrador.registrar(AuditEvent.nuevo(
                 actorId, actorUsername, tiendaId, ACCION, ENTIDAD, null, ResultadoAuditoria.EXITO,
                 descarte.correlationId(), detalle(descarte)));
+    }
+
+    @Override
+    public Pagina<AuditEventResumen> listar(Long tiendaId, int pagina, int tamano) {
+        return auditoriaService.listarPorTienda(tiendaId, ACCION, pagina, tamano);
     }
 
     static String detalle(DescarteVentaOffline descarte) {

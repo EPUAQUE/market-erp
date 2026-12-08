@@ -1,15 +1,15 @@
 import { ref } from 'vue'
-import { auditoriaService } from '@/services/auditoria.service'
+import { ventasDescartadasService } from '@/services/ventasDescartadas.service'
 import { ApiClientError } from '@/services/http/ApiClient'
-import { ACCION_VENTA_OFFLINE_DESCARTADA, type EventoAuditoria } from '@/types/auditoria'
+import type { VentaDescartada } from '@/types/ventaDescartada'
 
 /**
  * Ventas creadas sin conexión en la app que alguien descartó sin llegar a
- * sincronizarlas. Nunca existieron en el backend: solo quedan como evento de
- * auditoría (por eso exige `AUDITORIA_VER`, no `VENTAS_VER`).
+ * sincronizarlas. Nunca existieron en el backend: solo queda su registro
+ * (permiso `VENTAS_DESCARTADAS_VER`, que también tienen los encargados).
  */
 export function useVentasDescartadas() {
-  const items = ref<EventoAuditoria[]>([])
+  const items = ref<VentaDescartada[]>([])
   const listLoading = ref(false)
   const listError = ref<string | null>(null)
 
@@ -27,9 +27,8 @@ export function useVentasDescartadas() {
     listLoading.value = true
     listError.value = null
     try {
-      const resultado = await auditoriaService.listarPorTienda(
+      const resultado = await ventasDescartadasService.listarPorTienda(
         tiendaId,
-        ACCION_VENTA_OFFLINE_DESCARTADA,
         pagina.value - 1,
         tamano.value,
         controller.signal,

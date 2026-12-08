@@ -64,7 +64,7 @@ const navGroups: NavGroup[] = [
       {
         label: 'Ventas descartadas',
         path: '/ventas-descartadas',
-        permission: 'AUDITORIA_VER',
+        permission: 'VENTAS_DESCARTADAS_VER',
         icon: 'ventas',
       },
       {

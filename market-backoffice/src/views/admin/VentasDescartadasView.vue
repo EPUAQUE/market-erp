@@ -70,7 +70,7 @@ onMounted(async () => {
             class="border-b border-mk-border align-top last:border-0"
           >
             <td class="whitespace-nowrap px-4 py-2">{{ formatFechaHora(evento.fecha) }}</td>
-            <td class="whitespace-nowrap px-4 py-2">{{ evento.actorUsername ?? '—' }}</td>
+            <td class="whitespace-nowrap px-4 py-2">{{ evento.usuario ?? '—' }}</td>
             <td class="px-4 py-2">{{ evento.detalle }}</td>
           </tr>
         </tbody>

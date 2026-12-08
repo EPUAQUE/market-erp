@@ -55,5 +55,7 @@ class VentaDescartadaOfflineIT {
             assertThat(e.detalle()).contains("Arroz (#10) x 2 a Q 10.00");
         });
         assertThat(auditoriaService.listarPorTienda(77L, "OTRA_ACCION", 0, 20).contenido()).isEmpty();
+        assertThat(service.listar(77L, 0, 20).contenido()).hasSize(1);
+        assertThat(service.listar(78L, 0, 20).contenido()).isEmpty();
     }
 }

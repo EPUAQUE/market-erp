@@ -120,7 +120,7 @@ class VentaCreditoConcurrenciaIT {
         productoId = producto.id();
 
         productoTiendaService.asignar(
-                productoId, tiendaId, new BigDecimal("100.00"), BigDecimal.ZERO, new BigDecimal("1000"), true, true);
+                productoId, tiendaId, new BigDecimal("700.00"), BigDecimal.ZERO, new BigDecimal("1000"), true, true);
         inventarioService.registrarMovimiento(
                 tiendaId, productoId, new BigDecimal("100"), new BigDecimal("50.00"), TipoMovimiento.COMPRA);
 
@@ -156,6 +156,8 @@ class VentaCreditoConcurrenciaIT {
         assertThat(saldoTotal).isLessThanOrEqualTo(new BigDecimal("1000.00"));
     }
 
+    // El precio sale de la configuración de la tienda (700.00, ver setUp); [monto]
+    // solo documenta el total esperado de cada venta.
     private Long crearVentaCredito(Long clienteId, BigDecimal monto) {
         VentaResumen venta = ventaService.crear(
                 tiendaId, clienteId, vendedorId,

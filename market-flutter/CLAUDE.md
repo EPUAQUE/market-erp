@@ -2132,6 +2132,17 @@ actual (`GET /inventario/tiendas/{t}/productos/{p}`) y "Unidades a agregar"
 Solo suma (decisión del cliente); corregir hacia abajo queda fuera. Requiere
 `INVENTARIO_AJUSTAR`. Mercadería con factura sigue siendo una compra.
 
+### Contraseña de la huella atada a la biometría — built 2026-12-08
+
+Hallazgo de la auditoría, aprobado por el cliente. Antes la contraseña para "entrar solo con huella" iba en `flutter_secure_storage` y la huella era un `local_auth.authenticate()` aparte: con root (o hookeando la app) se leía la contraseña sin la huella. Ahora:
+
+- `local_auth` se reemplazó por `biometric_storage`. La contraseña se cifra con una llave del Android Keystore / iOS Keychain que exige una huella válida para usarse (`CredencialesHuella` en `features/auth/data/biometria_prefs.dart`). Leerla **es** la verificación: no hay un "autenticar" separado que se pueda saltar.
+- El nombre de usuario sigue en `flutter_secure_storage`, porque se muestra ("Hola, usuario") antes de pedir la huella.
+- Migración: la contraseña que dejaron versiones anteriores (`inven365-huella-password`) se pasa a la bóveda en el primer ingreso con huella (ese diálogo hace de verificación) y se borra.
+- Si se registra una huella nueva en el celular, el sistema invalida la llave y la lectura devuelve `null`. La app borra la credencial y pide entrar con contraseña para volver a activarla.
+- Ya no se actualiza la contraseña "en silencio" tras un login con contraseña del mismo usuario, porque guardar pide la huella. Si la contraseña cambió, el próximo ingreso con huella recibe 401, la borra y la vuelve a ofrecer.
+- Pendiente: probar en un celular real (activar la huella, entrar, cancelar, registrar una huella nueva) y la migración desde un APK anterior con la huella ya activa.
+
 ### Cola offline: drenado al arrancar y reintento periódico — built 2026-12-07
 
 Hallazgo de la auditoría: `SyncEngineNotifier` solo drenaba en la transición

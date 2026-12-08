@@ -10,6 +10,8 @@ import com.ais.marketbackend.cuentasporcobrar.domain.model.EstadoCuentaPorCobrar
 import com.ais.marketbackend.inventario.application.dtos.InventarioResumen;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
+import com.ais.marketbackend.productos.application.dtos.ProductoTiendaResumen;
+import com.ais.marketbackend.productos.application.services.interfaces.ProductoTiendaService;
 import com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
@@ -36,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@code inventarioService}/{@code cuentaPorCobrarService}/{@code clienteService}/
- * {@code cajaService} son dependencias cruzadas de módulo permitidas: solo se usan
+ * {@code cajaService}/{@code productoTiendaService} son dependencias cruzadas de módulo permitidas: solo se usan
  * sus puertos {@code application.services.interfaces}. {@code completar} resuelve
  * el pago inmediato según {@code Venta.metodoPago} (ver
  * {@code resolverPagosInmediatos}), exige una caja abierta para cualquier
@@ -64,17 +66,20 @@ public class VentaServiceImpl implements VentaService {
     private final CuentaPorCobrarService cuentaPorCobrarService;
     private final ClienteService clienteService;
     private final CajaService cajaService;
+    private final ProductoTiendaService productoTiendaService;
     private final CantidadProductoService cantidadProductoService;
 
     public VentaServiceImpl(
             VentaRepository ventaRepository, InventarioService inventarioService,
             CuentaPorCobrarService cuentaPorCobrarService, ClienteService clienteService, CajaService cajaService,
+            ProductoTiendaService productoTiendaService,
             CantidadProductoService cantidadProductoService) {
         this.ventaRepository = ventaRepository;
         this.inventarioService = inventarioService;
         this.cuentaPorCobrarService = cuentaPorCobrarService;
         this.clienteService = clienteService;
         this.cajaService = cajaService;
+        this.productoTiendaService = productoTiendaService;
         this.cantidadProductoService = cantidadProductoService;
     }
 
@@ -96,18 +101,15 @@ public class VentaServiceImpl implements VentaService {
             String correlationId) {
         String correlationIdNormalizado = normalizarCorrelationId(correlationId);
         lineas.forEach(l -> cantidadProductoService.validarCantidad(l.productoId(), l.cantidad()));
-        List<LineaVenta> lineasDominio = lineas.stream()
-                .map(l -> LineaVenta.nueva(l.productoId(), l.cantidad(), l.precioUnitario()))
-                .toList();
-
         if (correlationIdNormalizado != null) {
             Optional<Venta> existente = ventaRepository.findByTiendaIdAndVendedorIdAndCorrelationId(
                     tiendaId, vendedorId, correlationIdNormalizado);
             if (existente.isPresent()) {
-                return resolverReintentoIdempotente(existente.get(), clienteId, lineasDominio, metodoPago);
+                return resolverReintentoIdempotente(existente.get(), clienteId, lineas, metodoPago);
             }
         }
 
+        List<LineaVenta> lineasDominio = conPrecioVigente(tiendaId, lineas);
         Venta venta = Venta.nueva(clienteId, tiendaId, vendedorId, lineasDominio, metodoPago, correlationIdNormalizado);
         try {
             return toResumen(ventaRepository.save(venta));
@@ -123,11 +125,29 @@ public class VentaServiceImpl implements VentaService {
                 Optional<Venta> existente = ventaRepository.findByTiendaIdAndVendedorIdAndCorrelationId(
                         tiendaId, vendedorId, correlationIdNormalizado);
                 if (existente.isPresent()) {
-                    return resolverReintentoIdempotente(existente.get(), clienteId, lineasDominio, metodoPago);
+                    return resolverReintentoIdempotente(existente.get(), clienteId, lineas, metodoPago);
                 }
             }
             throw e;
         }
+    }
+
+    /**
+     * El precio de cada línea es siempre el {@code precioVenta} vigente de la
+     * tienda: el que manda el cliente se ignora (decisión de negocio — evita que
+     * un cliente modificado o una caché vieja venda a cualquier precio). Un
+     * producto sin configuración en la tienda no se puede vender.
+     */
+    private List<LineaVenta> conPrecioVigente(Long tiendaId, List<NuevaLineaVenta> lineas) {
+        return lineas.stream()
+                .map(l -> {
+                    ProductoTiendaResumen configuracion = productoTiendaService.obtener(l.productoId(), tiendaId)
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    "El producto " + l.productoId() + " no está configurado en la tienda "
+                                            + tiendaId + "."));
+                    return LineaVenta.nueva(l.productoId(), l.cantidad(), configuracion.precioVenta());
+                })
+                .toList();
     }
 
     /** {@code null}/en blanco se tratan igual — sin correlationId, sin idempotencia. */
@@ -148,15 +168,20 @@ public class VentaServiceImpl implements VentaService {
      * venta.
      */
     private VentaResumen resolverReintentoIdempotente(
-            Venta existente, Long clienteId, List<LineaVenta> lineas, MetodoPago metodoPago) {
+            Venta existente, Long clienteId, List<NuevaLineaVenta> lineas, MetodoPago metodoPago) {
         if (!coincideConLaSolicitud(existente, clienteId, lineas, metodoPago)) {
             throw new CorrelationIdReutilizadoException(existente.getCorrelationId());
         }
         return toResumen(existente);
     }
 
+    /**
+     * Compara cliente, método, producto y cantidad — nunca el precio: lo fija el
+     * servidor al crear (ver {@link #conPrecioVigente}), así que un reintento
+     * legítimo después de un cambio de precio sigue siendo la misma venta.
+     */
     private boolean coincideConLaSolicitud(
-            Venta existente, Long clienteId, List<LineaVenta> lineas, MetodoPago metodoPago) {
+            Venta existente, Long clienteId, List<NuevaLineaVenta> lineas, MetodoPago metodoPago) {
         if (!Objects.equals(existente.getClienteId(), clienteId) || existente.getMetodoPago() != metodoPago) {
             return false;
         }
@@ -166,10 +191,9 @@ public class VentaServiceImpl implements VentaService {
         }
         for (int i = 0; i < lineas.size(); i++) {
             LineaVenta esperada = lineasExistentes.get(i);
-            LineaVenta recibida = lineas.get(i);
-            if (!Objects.equals(esperada.getProductoId(), recibida.getProductoId())
-                    || esperada.getCantidad().compareTo(recibida.getCantidad()) != 0
-                    || esperada.getPrecioUnitario().compareTo(recibida.getPrecioUnitario()) != 0) {
+            NuevaLineaVenta recibida = lineas.get(i);
+            if (!Objects.equals(esperada.getProductoId(), recibida.productoId())
+                    || esperada.getCantidad().compareTo(recibida.cantidad()) != 0) {
                 return false;
             }
         }

@@ -4,11 +4,12 @@ import { useVentas } from '@/composables/useVentas'
 import { useTiendas } from '@/composables/useTiendas'
 import { useClientes } from '@/composables/useClientes'
 import { useProductos } from '@/composables/useProductos'
+import { formatCantidad, minCantidad, placeholderCantidad, stepCantidad } from '@/utils/cantidad'
 import { useFiltrosTabla, type FiltroColumna } from '@/composables/useFiltrosTabla'
 import { usePermissionsStore } from '@/stores/permissions.store'
 import { resolverImagenUrl } from '@/utils/imagenUrl'
 import ImagenZoom from '@/components/common/ImagenZoom.vue'
-import { formatCurrency, calcularSubtotal } from '@/utils/money'
+import { formatCurrency, calcularSubtotal, redondearCentavos } from '@/utils/money'
 import { formatFechaHora } from '@/utils/fecha'
 import { productosService } from '@/services/productos.service'
 import EstadoBadge from '@/components/common/EstadoBadge.vue'
@@ -115,7 +116,10 @@ const form = ref({
 })
 
 const totalFormulario = computed(() =>
-  form.value.lineas.reduce((acc, l) => acc + calcularSubtotal(l.cantidad, l.precioUnitario), 0),
+  form.value.lineas.reduce(
+    (acc, l) => acc + redondearCentavos(calcularSubtotal(l.cantidad, l.precioUnitario)),
+    0,
+  ),
 )
 
 type LineaVentaForm = (typeof form.value.lineas)[number]
@@ -171,6 +175,10 @@ function onSeleccionarProducto(index: number) {
 
 function nombreCliente(clienteId: number): string {
   return clientes.value.find((c) => c.id === clienteId)?.nombre ?? `#${clienteId}`
+}
+
+function productoPorId(productoId: number | string) {
+  return productos.value.find((p) => p.id === Number(productoId))
 }
 
 function nombreProducto(productoId: number): string {
@@ -350,10 +358,10 @@ onMounted(async () => {
             <input
               v-model="linea.cantidad"
               type="number"
-              step="1"
-              min="1"
+              :step="stepCantidad(productoPorId(linea.productoId))"
+              :min="minCantidad(productoPorId(linea.productoId))"
               required
-              placeholder="Cantidad"
+              :placeholder="placeholderCantidad(productoPorId(linea.productoId))"
               class="mk-input w-full rounded border border-mk-border bg-transparent px-3 py-2 sm:col-span-2"
               @input="onCantidadOPrecioUnitarioInput(linea)"
             />
@@ -571,7 +579,9 @@ onMounted(async () => {
                 />
               </td>
               <td class="px-4 py-2">{{ nombreProducto(linea.productoId) }}</td>
-              <td class="mk-num px-4 py-2">{{ linea.cantidad }}</td>
+              <td class="mk-num px-4 py-2">
+                {{ formatCantidad(linea.cantidad, productoPorId(linea.productoId)) }}
+              </td>
               <td class="mk-num px-4 py-2">{{ formatCurrency(linea.precioUnitario) }}</td>
               <td class="mk-num px-4 py-2">
                 {{ formatCurrency(calcularSubtotal(linea.cantidad, linea.precioUnitario)) }}

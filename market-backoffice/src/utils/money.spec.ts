@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatCurrency, calcularSubtotal } from './money'
+import { formatCurrency, calcularSubtotal, redondearCentavos } from './money'
 
 describe('formatCurrency', () => {
   it('redondea a 2 decimales un monto con más precisión (precioUnitario/costoUnitario)', () => {
@@ -27,5 +27,13 @@ describe('calcularSubtotal', () => {
   it('trata cantidad/precio vacíos como cero', () => {
     expect(calcularSubtotal('', '8.50')).toBe(0)
     expect(calcularSubtotal('3', '')).toBe(0)
+  })
+})
+
+describe('redondearCentavos', () => {
+  it('redondea half-up a 2 decimales como el backend', () => {
+    expect(redondearCentavos(2.416425)).toBe(2.42)
+    expect(redondearCentavos(1.005)).toBe(1.01)
+    expect(redondearCentavos(0.5)).toBe(0.5)
   })
 })

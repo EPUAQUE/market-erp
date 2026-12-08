@@ -101,4 +101,29 @@ describe('authGuard', () => {
 
     expect(authService.me).not.toHaveBeenCalled()
   })
+  it('sin permiso de dashboard, en vez de forbidden manda a la primera pantalla permitida', async () => {
+    tokenService.set('token-existente')
+    vi.mocked(authService.me).mockResolvedValue(meResponse(['VENTAS_VER']))
+    const destino = {
+      ...ruta({ permission: 'DASHBOARD_VER' }, '/dashboard'),
+      name: 'dashboard',
+    } as RouteLocationNormalized
+
+    const resultado = await authGuard.call(undefined, destino, from, next)
+
+    expect(resultado).toEqual({ name: 'ventas' })
+  })
+
+  it('sin permiso de dashboard ni de ninguna pantalla, redirige a forbidden', async () => {
+    tokenService.set('token-existente')
+    vi.mocked(authService.me).mockResolvedValue(meResponse([]))
+    const destino = {
+      ...ruta({ permission: 'DASHBOARD_VER' }, '/dashboard'),
+      name: 'dashboard',
+    } as RouteLocationNormalized
+
+    const resultado = await authGuard.call(undefined, destino, from, next)
+
+    expect(resultado).toEqual({ name: 'forbidden' })
+  })
 })

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Historial de ventas offline descartadas (VentaDescartadaOfflineController).
+         Permiso propio en vez de AUDITORIA_VER: el encargado debe ver las de su
+         tienda, pero no toda la auditoría (logins, eventos de otras tiendas). -->
+    <changeSet id="seguridad-022-seed-ventas-descartadas-ver" author="market-backend">
+        <insert tableName="permiso">
+            <column name="codigo" value="VENTAS_DESCARTADAS_VER"/>
+            <column name="descripcion" value="Ver las ventas offline descartadas sin sincronizar"/>
+        </insert>
+        <insert tableName="rol_permiso">
+            <column name="rol_id" valueComputed="(select id from rol where nombre = 'ADMIN')"/>
+            <column name="permiso_id" valueComputed="(select id from permiso where codigo = 'VENTAS_DESCARTADAS_VER')"/>
+        </insert>
+        <insert tableName="rol_permiso">
+            <column name="rol_id" valueComputed="(select id from rol where nombre = 'ADMIN_GRUPO')"/>
+            <column name="permiso_id" valueComputed="(select id from permiso where codigo = 'VENTAS_DESCARTADAS_VER')"/>
+        </insert>
+        <insert tableName="rol_permiso">
+            <column name="rol_id" valueComputed="(select id from rol where nombre = 'ENCARGADO_TIENDA')"/>
+            <column name="permiso_id" valueComputed="(select id from permiso where codigo = 'VENTAS_DESCARTADAS_VER')"/>
+        </insert>
+        <insert tableName="rol_permiso">
+            <column name="rol_id" valueComputed="(select id from rol where nombre = 'AUDITOR')"/>
+            <column name="permiso_id" valueComputed="(select id from permiso where codigo = 'VENTAS_DESCARTADAS_VER')"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

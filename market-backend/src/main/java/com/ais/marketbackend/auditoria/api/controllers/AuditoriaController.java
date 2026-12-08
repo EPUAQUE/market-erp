@@ -32,10 +32,11 @@ public class AuditoriaController {
     @GetMapping
     @RequiresPermission("AUDITORIA_VER")
     public ResponseEntity<PaginaResponse<AuditEventResponse>> listarTodo(
+            @RequestParam(required = false) String accion,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "" + PaginacionParams.TAMANO_DEFECTO) int size) {
         var pagina = auditoriaService.listarTodo(
-                PaginacionParams.normalizarPagina(page), PaginacionParams.normalizarTamano(size));
+                normalizarAccion(accion), PaginacionParams.normalizarPagina(page), PaginacionParams.normalizarTamano(size));
         return ResponseEntity.ok(PaginaResponse.de(pagina, mapper::toResponse));
     }
 
@@ -43,10 +44,15 @@ public class AuditoriaController {
     @RequiresPermission("AUDITORIA_VER")
     public ResponseEntity<PaginaResponse<AuditEventResponse>> listarPorTienda(
             @PathVariable Long tiendaId,
+            @RequestParam(required = false) String accion,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "" + PaginacionParams.TAMANO_DEFECTO) int size) {
         var pagina = auditoriaService.listarPorTienda(
-                tiendaId, PaginacionParams.normalizarPagina(page), PaginacionParams.normalizarTamano(size));
+                tiendaId, normalizarAccion(accion), PaginacionParams.normalizarPagina(page), PaginacionParams.normalizarTamano(size));
         return ResponseEntity.ok(PaginaResponse.de(pagina, mapper::toResponse));
+    }
+
+    private static String normalizarAccion(String accion) {
+        return accion == null || accion.isBlank() ? null : accion.trim();
     }
 }

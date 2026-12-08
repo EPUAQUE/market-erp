@@ -12,4 +12,10 @@ import com.ais.marketbackend.auditoria.domain.model.AuditEvent;
 public interface AuditoriaRegistrador {
 
     void registrar(AuditEvent evento);
+
+    /**
+     * Para productores que reciben el mismo evento más de una vez (ej. la app
+     * reintenta un envío cuya respuesta se perdió): evita duplicar la fila.
+     */
+    boolean yaRegistrado(String accion, Long tiendaId, String correlationId);
 }

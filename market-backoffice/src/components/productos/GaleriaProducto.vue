@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ImagenZoom from '@/components/common/ImagenZoom.vue'
 import { productosService } from '@/services/productos.service'
 import { resolverImagenUrl } from '@/utils/imagenUrl'
+import { errorDeFoto } from '@/utils/validarFoto'
 import { MAX_FOTOS_POR_PRODUCTO, type ImagenProducto } from '@/types/producto'
 
 /**
@@ -18,11 +19,18 @@ const props = defineProps<{
   puedeEditar: boolean
 }>()
 
-const emit = defineEmits<{ (e: 'cambio', principalUrl: string | null): void }>()
+const emit = defineEmits<{
+  (e: 'cambio', principalUrl: string | null): void
+  /** true mientras una acción de la galería está en curso: el formulario no debe guardar. */
+  (e: 'ocupada', ocupada: boolean): void
+}>()
 
 const imagenes = ref<ImagenProducto[]>([])
 const cargando = ref(false)
 const trabajando = ref(false)
+// Mientras la galería cambia la principal, un "Guardar" del formulario mandaría la
+// URL vieja en imagenUrl y pisaría la nueva: el formulario se bloquea hasta que termine.
+watch(trabajando, (valor) => emit('ocupada', valor))
 const error = ref<string | null>(null)
 /** Índice de la foto con "¿Quitar?" abierto (confirmación en línea). */
 const confirmandoQuitar = ref<number | null>(null)
@@ -60,6 +68,11 @@ function onArchivo(event: Event) {
   const archivo = input.files?.[0]
   input.value = ''
   if (!archivo) return
+  const invalida = errorDeFoto(archivo)
+  if (invalida) {
+    error.value = invalida
+    return
+  }
   void ejecutar(
     () => productosService.agregarImagen(props.productoId, archivo),
     'No se pudo agregar la foto.',

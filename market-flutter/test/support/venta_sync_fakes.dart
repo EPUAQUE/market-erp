@@ -186,7 +186,7 @@ VentaPendienteLocal ventaPendienteFake({
         productoId: 1,
         nombre: 'Producto 1',
         precioUnitario: Decimal.parse('8.50'),
-        cantidad: 1,
+        cantidad: Decimal.one,
       ),
     ],
     metodoPago: MetodoPago.efectivo.name,

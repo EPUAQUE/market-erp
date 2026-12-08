@@ -1,5 +1,6 @@
 package com.ais.marketbackend.dashboard.api.mappers;
 
+import com.ais.marketbackend.shared.api.Cantidades;
 import com.ais.marketbackend.dashboard.api.dtos.responses.CuentaPendienteResponse;
 import com.ais.marketbackend.dashboard.api.dtos.responses.DashboardGrupoResponse;
 import com.ais.marketbackend.dashboard.api.dtos.responses.DashboardResponse;
@@ -131,9 +132,9 @@ public class DashboardApiMapper {
     private SugerenciaCompraResponse toResponse(SugerenciaCompraResumen s) {
         return SugerenciaCompraResponse.builder()
                 .productoId(s.productoId())
-                .existenciaActual(toPlainString(s.existenciaActual()))
+                .existenciaActual(Cantidades.formatear(s.existenciaActual()))
                 .stockMinimo(toPlainString(s.stockMinimo()))
-                .cantidadSugerida(toPlainString(s.cantidadSugerida()))
+                .cantidadSugerida(Cantidades.formatear(s.cantidadSugerida()))
                 .build();
     }
 
@@ -141,8 +142,8 @@ public class DashboardApiMapper {
         return SugerenciaTrasladoResponse.builder()
                 .productoId(s.productoId())
                 .tiendaOrigenId(s.tiendaOrigenId())
-                .existenciaOrigen(toPlainString(s.existenciaOrigen()))
-                .cantidadSugerida(toPlainString(s.cantidadSugerida()))
+                .existenciaOrigen(Cantidades.formatear(s.existenciaOrigen()))
+                .cantidadSugerida(Cantidades.formatear(s.cantidadSugerida()))
                 .build();
     }
 

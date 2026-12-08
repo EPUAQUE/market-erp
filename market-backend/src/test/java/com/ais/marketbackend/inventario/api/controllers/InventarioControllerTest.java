@@ -48,7 +48,8 @@ class InventarioControllerTest {
         compraService = mock(CompraService.class);
         proveedorService = mock(ProveedorService.class);
         InventarioController controller =
-                new InventarioController(inventarioService, new InventarioApiMapper(compraService, proveedorService));
+                new InventarioController(inventarioService, new InventarioApiMapper(compraService, proveedorService),
+                        mock(com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler(new SimpleMeterRegistry(), (tipo, correlationId, detalle) -> { }))
                 .build();
@@ -62,7 +63,7 @@ class InventarioControllerTest {
 
         mockMvc.perform(get("/api/v1/inventario/tiendas/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.contenido[0].existenciaActual").value("10.000"))
+                .andExpect(jsonPath("$.contenido[0].existenciaActual").value("10"))
                 .andExpect(jsonPath("$.contenido[0].costoPromedioActual").value("5.0000"));
     }
 
@@ -75,7 +76,7 @@ class InventarioControllerTest {
         mockMvc.perform(get("/api/v1/inventario/tiendas/1/productos/2/grupo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].tiendaNombre").value("Tienda Central"))
-                .andExpect(jsonPath("$[0].existenciaActual").value("10.000"))
+                .andExpect(jsonPath("$[0].existenciaActual").value("10"))
                 .andExpect(jsonPath("$[1].tiendaNombre").value("Tienda Norte"))
                 .andExpect(jsonPath("$[1].existenciaActual").value("0"));
     }
@@ -144,7 +145,7 @@ class InventarioControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productoId\":2,\"cantidad\":10,\"costoUnitario\":5.00,\"tipoMovimiento\":\"COMPRA\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.existenciaActual").value("10.000"));
+                .andExpect(jsonPath("$.existenciaActual").value("10"));
     }
 
     @Test

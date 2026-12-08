@@ -13,6 +13,7 @@ import com.ais.marketbackend.inventario.application.services.interfaces.Inventar
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
 import com.ais.marketbackend.productos.application.dtos.ProductoTiendaResumen;
 import com.ais.marketbackend.productos.application.services.interfaces.ProductoTiendaService;
+import com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import com.ais.marketbackend.ventas.application.dtos.LineaVentaResumen;
@@ -67,17 +68,20 @@ public class VentaServiceImpl implements VentaService {
     private final ClienteService clienteService;
     private final CajaService cajaService;
     private final ProductoTiendaService productoTiendaService;
+    private final CantidadProductoService cantidadProductoService;
 
     public VentaServiceImpl(
             VentaRepository ventaRepository, InventarioService inventarioService,
             CuentaPorCobrarService cuentaPorCobrarService, ClienteService clienteService, CajaService cajaService,
-            ProductoTiendaService productoTiendaService) {
+            ProductoTiendaService productoTiendaService,
+            CantidadProductoService cantidadProductoService) {
         this.ventaRepository = ventaRepository;
         this.inventarioService = inventarioService;
         this.cuentaPorCobrarService = cuentaPorCobrarService;
         this.clienteService = clienteService;
         this.cajaService = cajaService;
         this.productoTiendaService = productoTiendaService;
+        this.cantidadProductoService = cantidadProductoService;
     }
 
     /**
@@ -97,6 +101,7 @@ public class VentaServiceImpl implements VentaService {
             Long tiendaId, Long clienteId, Long vendedorId, List<NuevaLineaVenta> lineas, MetodoPago metodoPago,
             String correlationId) {
         String correlationIdNormalizado = normalizarCorrelationId(correlationId);
+        lineas.forEach(l -> cantidadProductoService.validarCantidad(l.productoId(), l.cantidad()));
         if (correlationIdNormalizado != null) {
             Optional<Venta> existente = ventaRepository.findByTiendaIdAndVendedorIdAndCorrelationId(
                     tiendaId, vendedorId, correlationIdNormalizado);

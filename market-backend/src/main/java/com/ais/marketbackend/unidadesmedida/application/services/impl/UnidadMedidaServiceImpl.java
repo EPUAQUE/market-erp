@@ -21,20 +21,26 @@ public class UnidadMedidaServiceImpl implements UnidadMedidaService {
 
     @Override
     @Transactional
-    public UnidadMedidaResumen crear(String nombre, String abreviacion) {
+    public UnidadMedidaResumen crear(String nombre, String abreviacion, boolean permiteFraccion) {
         if (unidadMedidaRepository.existsByNombre(nombre)) {
             throw new UnidadMedidaDuplicadaException(nombre);
         }
-        UnidadMedida guardada = unidadMedidaRepository.save(UnidadMedida.nueva(nombre, abreviacion));
+        UnidadMedida guardada = unidadMedidaRepository.save(UnidadMedida.nueva(nombre, abreviacion, permiteFraccion));
         return toResumen(guardada);
     }
 
     @Override
     @Transactional
-    public UnidadMedidaResumen actualizar(Long id, String nombre, String abreviacion) {
+    public UnidadMedidaResumen actualizar(Long id, String nombre, String abreviacion, Boolean permiteFraccion) {
         UnidadMedida unidadMedida = obtenerORequerida(id);
-        unidadMedida.actualizar(nombre, abreviacion);
+        boolean fraccion = permiteFraccion != null ? permiteFraccion : unidadMedida.isPermiteFraccion();
+        unidadMedida.actualizar(nombre, abreviacion, fraccion);
         return toResumen(unidadMedidaRepository.save(unidadMedida));
+    }
+
+    @Override
+    public UnidadMedidaResumen obtener(Long id) {
+        return toResumen(obtenerORequerida(id));
     }
 
     @Override
@@ -66,6 +72,6 @@ public class UnidadMedidaServiceImpl implements UnidadMedidaService {
     private UnidadMedidaResumen toResumen(UnidadMedida unidadMedida) {
         return new UnidadMedidaResumen(
                 unidadMedida.getId(), unidadMedida.getNombre(), unidadMedida.getAbreviacion(),
-                unidadMedida.getEstado());
+                unidadMedida.getEstado(), unidadMedida.isPermiteFraccion());
     }
 }

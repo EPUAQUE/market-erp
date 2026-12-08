@@ -29,7 +29,7 @@ void main() {
     container.read(carritoProvider.notifier).agregarProducto(_producto());
     final estado = container.read(carritoProvider);
     expect(estado.lineas, hasLength(1));
-    expect(estado.lineas.single.cantidad, 1);
+    expect(estado.lineas.single.cantidad, Decimal.fromInt(1));
   });
 
   test('agregarProducto dos veces el mismo producto suma cantidades', () {
@@ -38,7 +38,7 @@ void main() {
     notifier.agregarProducto(_producto(productoId: 1));
     final estado = container.read(carritoProvider);
     expect(estado.lineas, hasLength(1));
-    expect(estado.lineas.single.cantidad, 2);
+    expect(estado.lineas.single.cantidad, Decimal.fromInt(2));
   });
 
   test('incrementar/decrementar mutan la línea correcta', () {
@@ -53,7 +53,7 @@ void main() {
           .lineas
           .firstWhere((l) => l.productoId == 2)
           .cantidad,
-      2,
+      Decimal.fromInt(2),
     );
     expect(
       container
@@ -61,7 +61,7 @@ void main() {
           .lineas
           .firstWhere((l) => l.productoId == 1)
           .cantidad,
-      1,
+      Decimal.fromInt(1),
     );
 
     notifier.decrementar(2);
@@ -71,7 +71,7 @@ void main() {
           .lineas
           .firstWhere((l) => l.productoId == 2)
           .cantidad,
-      1,
+      Decimal.fromInt(1),
     );
   });
 
@@ -102,7 +102,32 @@ void main() {
   test('actualizarCantidad refleja el nuevo total', () {
     final notifier = container.read(carritoProvider.notifier);
     notifier.agregarProducto(_producto(productoId: 1, precio: '10.00'));
-    notifier.actualizarCantidad(1, 3);
+    notifier.actualizarCantidad(1, Decimal.fromInt(3));
     expect(container.read(carritoProvider).total, Decimal.parse('30.00'));
+  });
+
+  test('agregarProducto por peso usa las libras indicadas y la unidad', () {
+    final producto = ProductoCatalogo(
+      productoId: 5,
+      codigoInterno: 'P005',
+      codigoBarras: null,
+      nombre: 'Papa',
+      descripcionCorta: null,
+      imagenUrl: null,
+      precioVenta: Decimal.parse('4.00'),
+      existenciaActual: Decimal.parse('50'),
+      permitirVenta: true,
+      categoriaId: 1,
+      permiteFraccion: true,
+      unidadAbreviacion: 'lb',
+    );
+    container
+        .read(carritoProvider.notifier)
+        .agregarProducto(producto, cantidad: Decimal.parse('0.5'));
+    final linea = container.read(carritoProvider).lineas.single;
+    expect(linea.cantidad, Decimal.parse('0.5'));
+    expect(linea.permiteFraccion, isTrue);
+    expect(linea.cantidadTexto, '0.5 lb');
+    expect(container.read(carritoProvider).total, Decimal.parse('2.00'));
   });
 }

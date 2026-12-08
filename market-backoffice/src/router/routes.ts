@@ -138,6 +138,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, permission: 'VENTAS_VER', title: 'Ventas' },
       },
       {
+        path: 'ventas-descartadas',
+        name: 'ventas-descartadas',
+        component: () => import('@/views/admin/VentasDescartadasView.vue'),
+        meta: { requiresAuth: true, permission: 'VENTAS_DESCARTADAS_VER', title: 'Ventas descartadas' },
+      },
+      {
         path: 'cuentas-por-cobrar',
         name: 'cuentas-por-cobrar',
         component: () => import('@/views/admin/CuentasPorCobrarView.vue'),

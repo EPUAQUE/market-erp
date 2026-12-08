@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import ConfirmacionDialog from '@/components/common/ConfirmacionDialog.vue'
+import { useConfirmacion } from '@/composables/useConfirmacion'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useCompras } from '@/composables/useCompras'
 import { useTiendas } from '@/composables/useTiendas'
 import { useProveedores } from '@/composables/useProveedores'
 import { useProductos } from '@/composables/useProductos'
+import { formatCantidad, minCantidad, placeholderCantidad, stepCantidad } from '@/utils/cantidad'
 import { useFiltrosTabla, type FiltroColumna } from '@/composables/useFiltrosTabla'
 import { usePermissionsStore } from '@/stores/permissions.store'
 import { formatCurrency, calcularSubtotal } from '@/utils/money'
@@ -115,6 +118,10 @@ function nombreProveedor(proveedorId: number): string {
   return proveedores.value.find((p) => p.id === proveedorId)?.nombre ?? `#${proveedorId}`
 }
 
+function productoPorId(productoId: number | string) {
+  return productos.value.find((p) => p.id === Number(productoId))
+}
+
 function nombreProducto(productoId: number): string {
   return productos.value.find((p) => p.id === productoId)?.nombre ?? `#${productoId}`
 }
@@ -165,12 +172,28 @@ function toggleDetalle(compra: Compra) {
   detalleAbiertoId.value = detalleAbiertoId.value === compra.id ? null : compra.id
 }
 
+const confirmacion = useConfirmacion()
+
 function onRecibir(compra: Compra) {
-  if (tiendaId.value !== null) recibir(tiendaId.value, compra)
+  const id = tiendaId.value
+  if (id === null) return
+  confirmacion.pedir({
+    titulo: 'Recibir compra',
+    mensaje: `¿Recibir la compra #${compra.id}? Se suma al inventario y se crea la cuenta por pagar.`,
+    textoConfirmar: 'Recibir compra',
+    ejecutar: () => recibir(id, compra),
+  })
 }
 
 function onAnular(compra: Compra) {
-  if (tiendaId.value !== null) anular(tiendaId.value, compra)
+  const id = tiendaId.value
+  if (id === null) return
+  confirmacion.pedir({
+    titulo: 'Anular compra',
+    mensaje: `¿Anular la compra #${compra.id}? Esta acción no se puede deshacer.`,
+    textoConfirmar: 'Anular compra',
+    ejecutar: () => anular(id, compra),
+  })
 }
 
 const compraEnDetalle = computed(() => items.value.find((c) => c.id === detalleAbiertoId.value) ?? null)
@@ -244,10 +267,10 @@ onMounted(async () => {
             <input
               v-model="linea.cantidad"
               type="number"
-              step="1"
-              min="1"
+              :step="stepCantidad(productoPorId(linea.productoId))"
+              :min="minCantidad(productoPorId(linea.productoId))"
               required
-              placeholder="Cantidad"
+              :placeholder="placeholderCantidad(productoPorId(linea.productoId))"
               class="mk-input w-full rounded border border-mk-border bg-transparent px-3 py-2 sm:col-span-2"
               @input="onCantidadOCostoUnitarioInput(linea)"
             />
@@ -446,7 +469,9 @@ onMounted(async () => {
               class="border-b border-mk-border last:border-0"
             >
               <td class="px-4 py-2">{{ nombreProducto(linea.productoId) }}</td>
-              <td class="mk-num px-4 py-2">{{ linea.cantidad }}</td>
+              <td class="mk-num px-4 py-2">
+                {{ formatCantidad(linea.cantidad, productoPorId(linea.productoId)) }}
+              </td>
               <td class="mk-num px-4 py-2">{{ formatCurrency(linea.costoUnitario) }}</td>
               <td class="mk-num px-4 py-2">
                 {{ formatCurrency(calcularSubtotal(linea.cantidad, linea.costoUnitario)) }}
@@ -456,5 +481,11 @@ onMounted(async () => {
         </table>
       </div>
     </div>
+    <ConfirmacionDialog
+      :accion="confirmacion.pendiente.value"
+      :ejecutando="confirmacion.ejecutando.value"
+      @confirmar="confirmacion.confirmar"
+      @cancelar="confirmacion.cancelar"
+    />
   </div>
 </template>

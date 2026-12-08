@@ -16,6 +16,7 @@ import com.ais.marketbackend.marcas.application.dtos.MarcaResumen;
 import com.ais.marketbackend.marcas.application.services.interfaces.MarcaService;
 import com.ais.marketbackend.productos.application.dtos.ProductoResumen;
 import com.ais.marketbackend.productos.application.services.interfaces.ProductoService;
+import com.ais.marketbackend.productos.application.services.interfaces.ProductoTiendaService;
 import com.ais.marketbackend.seguridad.application.services.interfaces.UsuarioService;
 import com.ais.marketbackend.tiendas.application.dtos.TiendaResumen;
 import com.ais.marketbackend.tiendas.application.services.interfaces.TiendaService;
@@ -78,6 +79,8 @@ class CuentaPorCobrarConcurrenciaIT {
     @Autowired
     private ProductoService productoService;
     @Autowired
+    private ProductoTiendaService productoTiendaService;
+    @Autowired
     private ClienteService clienteService;
     @Autowired
     private VentaService ventaService;
@@ -108,6 +111,9 @@ class CuentaPorCobrarConcurrenciaIT {
         ProductoResumen producto = productoService.crear(
                 "SKU-CXC-" + System.nanoTime(), null, "Producto de prueba CxC", null, null,
                 categoria.id(), marca.id(), unidad.id(), null);
+        // El backend toma el precio de la configuración de la tienda, no del request.
+        productoTiendaService.asignar(
+                producto.id(), tiendaId, new BigDecimal("100.00"), BigDecimal.ZERO, new BigDecimal("1000"), true, true);
         ClienteResumen cliente = clienteService.crear(null, "Cliente de prueba CxC", null, null, null, null);
         VentaResumen venta = ventaService.crear(
                 tiendaId, cliente.id(), vendedorId,

@@ -12,7 +12,7 @@ LineaCarrito _linea({
     productoId: productoId,
     nombre: nombre,
     precioUnitario: Decimal.parse(precioUnitario),
-    cantidad: cantidad,
+    cantidad: Decimal.fromInt(cantidad),
   );
 }
 
@@ -25,10 +25,10 @@ void main() {
 
     test('conCantidad devuelve una copia con la nueva cantidad', () {
       final linea = _linea(cantidad: 2);
-      final actualizada = linea.conCantidad(5);
-      expect(actualizada.cantidad, 5);
+      final actualizada = linea.conCantidad(Decimal.fromInt(5));
+      expect(actualizada.cantidad, Decimal.fromInt(5));
       expect(actualizada.productoId, linea.productoId);
-      expect(linea.cantidad, 2);
+      expect(linea.cantidad, Decimal.fromInt(2));
     });
   });
 
@@ -45,26 +45,26 @@ void main() {
       );
       final resultado = carrito.agregar(_linea(productoId: 1, cantidad: 3));
       expect(resultado.lineas, hasLength(1));
-      expect(resultado.lineas.single.cantidad, 5);
+      expect(resultado.lineas.single.cantidad, Decimal.fromInt(5));
     });
   });
 
   group('CarritoState.actualizarCantidad', () {
     test('actualiza la cantidad de la línea indicada', () {
       final carrito = const CarritoState().agregar(_linea(productoId: 1));
-      final resultado = carrito.actualizarCantidad(1, 7);
-      expect(resultado.lineas.single.cantidad, 7);
+      final resultado = carrito.actualizarCantidad(1, Decimal.fromInt(7));
+      expect(resultado.lineas.single.cantidad, Decimal.fromInt(7));
     });
 
     test('cantidad cero quita la línea en vez de dejarla en 0', () {
       final carrito = const CarritoState().agregar(_linea(productoId: 1));
-      final resultado = carrito.actualizarCantidad(1, 0);
+      final resultado = carrito.actualizarCantidad(1, Decimal.fromInt(0));
       expect(resultado.lineas, isEmpty);
     });
 
     test('cantidad negativa también quita la línea', () {
       final carrito = const CarritoState().agregar(_linea(productoId: 1));
-      final resultado = carrito.actualizarCantidad(1, -1);
+      final resultado = carrito.actualizarCantidad(1, Decimal.fromInt(-1));
       expect(resultado.lineas, isEmpty);
     });
   });
@@ -125,5 +125,44 @@ void main() {
         expect(cambio, isNull);
       },
     );
+  });
+
+  group('venta por peso', () {
+    LineaCarrito lineaPeso(String libras, {String precio = '7.25'}) =>
+        LineaCarrito(
+          productoId: 9,
+          nombre: 'Tomate',
+          precioUnitario: Decimal.parse(precio),
+          cantidad: Decimal.parse(libras),
+          permiteFraccion: true,
+          unidadAbreviacion: 'lb',
+        );
+
+    test('subtotal se redondea a centavos por línea', () {
+      expect(lineaPeso('0.3333').subtotal, Decimal.parse('2.42'));
+      expect(lineaPeso('0.5').subtotal, Decimal.parse('3.63'));
+    });
+
+    test('cantidadTexto muestra la unidad', () {
+      expect(lineaPeso('0.25').cantidadTexto, '0.25 lb');
+      expect(_linea(cantidad: 3).cantidadTexto, '3');
+    });
+
+    test('agregar el mismo producto suma libras y conserva la unidad', () {
+      final carrito = const CarritoState()
+          .agregar(lineaPeso('0.5'))
+          .agregar(lineaPeso('0.25'));
+      final linea = carrito.lineas.single;
+      expect(linea.cantidad, Decimal.parse('0.75'));
+      expect(linea.permiteFraccion, isTrue);
+      expect(linea.unidadAbreviacion, 'lb');
+    });
+
+    test('total suma subtotales ya redondeados', () {
+      final carrito = const CarritoState()
+          .agregar(lineaPeso('0.3333'))
+          .agregar(_linea(productoId: 2, precioUnitario: '10.00'));
+      expect(carrito.total, Decimal.parse('12.42'));
+    });
   });
 }

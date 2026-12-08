@@ -39,6 +39,15 @@ public class InventarioRepositoryAdapter implements InventarioRepository {
     }
 
     @Override
+    public void crearSiNoExiste(Long tiendaId, Long productoId) {
+        try {
+            jpaRepository.crearSiNoExiste(tiendaId, productoId);
+        } catch (DataIntegrityViolationException e) {
+            throw new ReferenciaInvalidaException("La tienda o el producto indicado no existe.");
+        }
+    }
+
+    @Override
     public Optional<Inventario> findByTiendaIdAndProductoIdConBloqueo(Long tiendaId, Long productoId) {
         return jpaRepository.findByTiendaIdAndProductoIdConBloqueo(tiendaId, productoId).map(mapper::toDomain);
     }

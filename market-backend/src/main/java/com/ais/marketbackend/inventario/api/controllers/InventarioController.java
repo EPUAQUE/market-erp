@@ -8,6 +8,7 @@ import com.ais.marketbackend.inventario.api.dtos.responses.MovimientoInventarioR
 import com.ais.marketbackend.inventario.api.mappers.InventarioApiMapper;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.exception.MovimientoNoPermitidoException;
+import com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService;
 import com.ais.marketbackend.seguridad.infrastructure.security.RequiresPermission;
 import com.ais.marketbackend.shared.api.PaginacionParams;
 import com.ais.marketbackend.shared.responses.PaginaResponse;
@@ -36,6 +37,7 @@ public class InventarioController {
 
     private final InventarioService inventarioService;
     private final InventarioApiMapper mapper;
+    private final CantidadProductoService cantidadProductoService;
 
     @GetMapping
     @RequiresPermission("INVENTARIO_VER")
@@ -107,6 +109,7 @@ public class InventarioController {
                     "Solo se permiten ajustes manuales (AJUSTE_POSITIVO o AJUSTE_NEGATIVO). "
                             + request.tipoMovimiento() + " se registra desde su propio módulo.");
         }
+        cantidadProductoService.validarCantidad(request.productoId(), request.cantidad());
         InventarioResponse actualizado = mapper.toResponse(inventarioService.registrarMovimiento(
                 tiendaId, request.productoId(), request.cantidad(), request.costoUnitario(),
                 request.tipoMovimiento()));

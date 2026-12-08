@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Venta por peso (dic 2026): la unidad decide si sus productos admiten
+         cantidades fraccionarias. Todas las unidades existentes quedan enteras
+         (false), que es como el sistema las trató desde las migraciones
+         *-cantidad-entera. -->
+    <changeSet id="unidadesmedida-003-permite-fraccion" author="market-backend">
+        <addColumn tableName="unidad_medida">
+            <column name="permite_fraccion" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!-- Libra es la unidad de venta a granel que pidió el cliente (las onzas se
+         convierten a libras en el POS). Si ya existe una unidad "Libra"/"lb" se
+         marca; si no, se crea. -->
+    <changeSet id="unidadesmedida-003-seed-libra" author="market-backend">
+        <sql>
+            UPDATE unidad_medida SET permite_fraccion = TRUE
+            WHERE LOWER(TRIM(nombre)) IN ('libra', 'libras')
+               OR LOWER(TRIM(abreviacion)) IN ('lb', 'lbs');
+
+            INSERT INTO unidad_medida (nombre, abreviacion, estado, permite_fraccion)
+            SELECT 'Libra', 'lb', 'ACTIVA', TRUE
+            WHERE NOT EXISTS (
+                SELECT 1 FROM unidad_medida
+                WHERE LOWER(TRIM(nombre)) IN ('libra', 'libras')
+                   OR LOWER(TRIM(abreviacion)) IN ('lb', 'lbs'));
+        </sql>
+        <rollback>
+            <sql>UPDATE unidad_medida SET permite_fraccion = FALSE WHERE permite_fraccion;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

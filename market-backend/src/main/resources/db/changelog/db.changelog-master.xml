@@ -21,6 +21,7 @@
     <include file="db/changelog/modules/marcas/001-marca.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/marcas/002-marca-estado.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/unidadesmedida/002-unidad-medida-estado.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/unidadesmedida/003-permite-fraccion.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/productos/001-producto.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/productos/002-check-montos.xml" relativeToChangelogFile="false"/>
@@ -32,6 +33,7 @@
     <include file="db/changelog/modules/inventario/003-cantidad-entera.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/inventario/004-monto-dos-decimales.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/inventario/005-origen-id.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/inventario/006-cantidad-fraccionaria.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/proveedores/001-proveedor.xml" relativeToChangelogFile="false"/>
 
@@ -40,6 +42,7 @@
     <include file="db/changelog/modules/compras/003-check-montos.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/compras/004-cantidad-entera.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/compras/005-monto-dos-decimales.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/compras/006-cantidad-fraccionaria.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/cuentasporpagar/001-cuenta-por-pagar.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/cuentasporpagar/002-check-montos.xml" relativeToChangelogFile="false"/>
@@ -59,6 +62,7 @@
     <include file="db/changelog/modules/ventas/007-check-montos.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/ventas/008-cantidad-entera.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/ventas/009-monto-dos-decimales.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/ventas/010-cantidad-fraccionaria.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/cuentasporcobrar/001-cuenta-por-cobrar.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/cuentasporcobrar/002-metodo-pago-cobro.xml" relativeToChangelogFile="false"/>
@@ -77,6 +81,7 @@
     <include file="db/changelog/modules/traslados/002-indices.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/traslados/003-check-montos.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/traslados/004-cantidad-entera.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/traslados/005-cantidad-fraccionaria.xml" relativeToChangelogFile="false"/>
 
     <include file="db/changelog/modules/gastosprogramados/001-gasto-programado.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/gastosprogramados/002-check-montos.xml" relativeToChangelogFile="false"/>
@@ -112,4 +117,5 @@
     <include file="db/changelog/modules/seguridad/019-seed-productos-ver-encargado.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/seguridad/020-seed-admin-grupo-permisos-faltantes.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/modules/seguridad/021-seed-inventario-ingresos-ver-grupo.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/modules/seguridad/022-seed-ventas-descartadas-ver.xml" relativeToChangelogFile="false"/>
 </databaseChangeLog>

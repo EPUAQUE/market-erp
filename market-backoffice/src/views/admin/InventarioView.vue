@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useInventario } from '@/composables/useInventario'
 import { useTiendas } from '@/composables/useTiendas'
 import { useProductos } from '@/composables/useProductos'
+import { formatCantidad, minCantidad, placeholderCantidad, stepCantidad } from '@/utils/cantidad'
 import { useFiltrosTabla, type FiltroColumna } from '@/composables/useFiltrosTabla'
 import { usePermissionsStore } from '@/stores/permissions.store'
 import { formatCurrency } from '@/utils/money'
@@ -71,6 +72,10 @@ const TIPOS_AJUSTE_MANUAL: { valor: TipoMovimiento; etiqueta: string }[] = [
   { valor: 'AJUSTE_POSITIVO', etiqueta: 'Ajuste positivo (entrada)' },
   { valor: 'AJUSTE_NEGATIVO', etiqueta: 'Ajuste negativo (merma o salida)' },
 ]
+
+function productoPorId(productoId: number | string) {
+  return productos.value.find((p) => p.id === Number(productoId))
+}
 
 function nombreProducto(productoId: number): string {
   return productos.value.find((p) => p.id === productoId)?.nombre ?? `#${productoId}`
@@ -225,12 +230,14 @@ onMounted(async () => {
             </select>
           </div>
           <div class="space-y-1">
-            <label class="text-sm font-medium">Cantidad</label>
+            <label class="text-sm font-medium">{{
+              placeholderCantidad(productoPorId(form.productoId))
+            }}</label>
             <input
               v-model="form.cantidad"
               type="number"
-              step="1"
-              min="1"
+              :step="stepCantidad(productoPorId(form.productoId))"
+              :min="minCantidad(productoPorId(form.productoId))"
               required
               class="mk-input w-full rounded border border-mk-border bg-transparent px-3 py-2"
             />
@@ -423,7 +430,9 @@ onMounted(async () => {
             >
               <td class="px-4 py-2">{{ formatFechaHora(mov.fecha) }}</td>
               <td class="px-4 py-2">{{ mov.tipoMovimiento }}</td>
-              <td class="mk-num px-4 py-2">{{ mov.cantidad }}</td>
+              <td class="mk-num px-4 py-2">
+                {{ formatCantidad(mov.cantidad, productoPorId(mov.productoId)) }}
+              </td>
               <td class="mk-num px-4 py-2">{{ formatCurrency(mov.costoUnitario) }}</td>
               <td class="px-4 py-2">{{ mov.proveedorNombre ?? '—' }}</td>
             </tr>

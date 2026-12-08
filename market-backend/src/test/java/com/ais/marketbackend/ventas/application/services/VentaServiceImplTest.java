@@ -65,7 +65,8 @@ class VentaServiceImplTest {
         productoTiendaService = mock(ProductoTiendaService.class);
         ventaService = new VentaServiceImpl(
                 ventaRepository, inventarioService, cuentaPorCobrarService, clienteService, cajaService,
-                productoTiendaService);
+                productoTiendaService,
+                mock(com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService.class));
         // Precio vigente por default: 8.00 para cualquier producto en cualquier tienda.
         when(productoTiendaService.obtener(any(), any())).thenAnswer(invocation -> Optional.of(
                 configuracion(invocation.getArgument(0), invocation.getArgument(1), new BigDecimal("8.00"))));

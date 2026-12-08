@@ -2,6 +2,27 @@ import type { NavigationGuardWithThis } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import { usePermissionsStore } from '@/stores/permissions.store'
 import { tokenService } from '@/services/http/token.service'
+import { routes } from './routes'
+
+/**
+ * Primera pantalla del menú que el usuario puede ver. `/` redirige al dashboard,
+ * pero un cajero sin `DASHBOARD_VER` veía "Forbidden" justo al iniciar sesión.
+ */
+export function primeraRutaPermitida(can: (permiso: string) => boolean): string | null {
+  const raiz = routes.find((r) => r.path === '/')
+  for (const hija of raiz?.children ?? []) {
+    const permiso = hija.meta?.permission
+    if (
+      typeof permiso === 'string' &&
+      typeof hija.name === 'string' &&
+      !hija.path.includes(':') &&
+      can(permiso)
+    ) {
+      return hija.name
+    }
+  }
+  return null
+}
 
 export const authGuard: NavigationGuardWithThis<undefined> = async (to) => {
   const authStore = useAuthStore()
@@ -35,7 +56,12 @@ export const authGuard: NavigationGuardWithThis<undefined> = async (to) => {
     }
   }
 
-  if (to.meta.permission && !usePermissionsStore().can(to.meta.permission)) {
+  const permisos = usePermissionsStore()
+  if (to.meta.permission && !permisos.can(to.meta.permission)) {
+    if (to.name === 'dashboard') {
+      const alternativa = primeraRutaPermitida((p) => permisos.can(p))
+      if (alternativa) return { name: alternativa }
+    }
     return { name: 'forbidden' }
   }
 

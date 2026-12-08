@@ -62,6 +62,12 @@ const navGroups: NavGroup[] = [
       { label: 'Clientes', path: '/clientes', permission: 'CLIENTES_VER', icon: 'clientes' },
       { label: 'Ventas', path: '/ventas', permission: 'VENTAS_VER', icon: 'ventas' },
       {
+        label: 'Ventas descartadas',
+        path: '/ventas-descartadas',
+        permission: 'VENTAS_DESCARTADAS_VER',
+        icon: 'ventas',
+      },
+      {
         label: 'Cuentas por Cobrar',
         path: '/cuentas-por-cobrar',
         permission: 'CUENTAS_POR_COBRAR_VER',

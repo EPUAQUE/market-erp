@@ -8,8 +8,13 @@ import com.ais.marketbackend.productos.domain.model.Producto;
 import com.ais.marketbackend.productos.domain.repository.ProductoRepository;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
+import com.ais.marketbackend.unidadesmedida.application.dtos.UnidadMedidaResumen;
+import com.ais.marketbackend.unidadesmedida.application.services.interfaces.UnidadMedidaService;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductoServiceImpl implements ProductoService {
 
     private final ProductoRepository productoRepository;
+    private final UnidadMedidaService unidadMedidaService;
 
-    public ProductoServiceImpl(ProductoRepository productoRepository) {
+    public ProductoServiceImpl(ProductoRepository productoRepository, UnidadMedidaService unidadMedidaService) {
         this.productoRepository = productoRepository;
+        this.unidadMedidaService = unidadMedidaService;
     }
 
     @Override
@@ -104,12 +111,14 @@ public class ProductoServiceImpl implements ProductoService {
 
     @Override
     public List<ProductoResumen> listar() {
-        return productoRepository.findAll().stream().map(this::toResumen).toList();
+        Map<Long, UnidadMedidaResumen> unidades = unidadesPorId();
+        return productoRepository.findAll().stream().map(p -> toResumen(p, unidades)).toList();
     }
 
     @Override
     public Pagina<ProductoResumen> listar(int pagina, int tamano) {
-        return productoRepository.findAll(pagina, tamano).map(this::toResumen);
+        Map<Long, UnidadMedidaResumen> unidades = unidadesPorId();
+        return productoRepository.findAll(pagina, tamano).map(p -> toResumen(p, unidades));
     }
 
     private Producto obtenerORequerido(Long id) {
@@ -117,10 +126,22 @@ public class ProductoServiceImpl implements ProductoService {
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + id));
     }
 
+    /** El catálogo de unidades es chico: una sola consulta por listado, no una por producto. */
+    private Map<Long, UnidadMedidaResumen> unidadesPorId() {
+        return unidadMedidaService.listar().stream()
+                .collect(Collectors.toMap(UnidadMedidaResumen::id, Function.identity()));
+    }
+
     private ProductoResumen toResumen(Producto producto) {
+        return toResumen(producto, unidadesPorId());
+    }
+
+    private ProductoResumen toResumen(Producto producto, Map<Long, UnidadMedidaResumen> unidades) {
+        UnidadMedidaResumen unidad = unidades.get(producto.getUnidadMedidaId());
         return new ProductoResumen(
                 producto.getId(), producto.getCodigoInterno(), producto.getCodigoBarras(), producto.getNombre(),
                 producto.getDescripcion(), producto.getDescripcionCorta(), producto.getCategoriaId(),
-                producto.getMarcaId(), producto.getUnidadMedidaId(), producto.getImagenUrl(), producto.isActivo());
+                producto.getMarcaId(), producto.getUnidadMedidaId(), producto.getImagenUrl(), producto.isActivo(),
+                unidad != null ? unidad.abreviacion() : null, unidad != null && unidad.permiteFraccion());
     }
 }

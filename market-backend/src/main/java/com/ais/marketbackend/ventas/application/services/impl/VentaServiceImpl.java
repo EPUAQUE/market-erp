@@ -10,6 +10,7 @@ import com.ais.marketbackend.cuentasporcobrar.domain.model.EstadoCuentaPorCobrar
 import com.ais.marketbackend.inventario.application.dtos.InventarioResumen;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
+import com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
 import com.ais.marketbackend.ventas.application.dtos.LineaVentaResumen;
@@ -63,15 +64,18 @@ public class VentaServiceImpl implements VentaService {
     private final CuentaPorCobrarService cuentaPorCobrarService;
     private final ClienteService clienteService;
     private final CajaService cajaService;
+    private final CantidadProductoService cantidadProductoService;
 
     public VentaServiceImpl(
             VentaRepository ventaRepository, InventarioService inventarioService,
-            CuentaPorCobrarService cuentaPorCobrarService, ClienteService clienteService, CajaService cajaService) {
+            CuentaPorCobrarService cuentaPorCobrarService, ClienteService clienteService, CajaService cajaService,
+            CantidadProductoService cantidadProductoService) {
         this.ventaRepository = ventaRepository;
         this.inventarioService = inventarioService;
         this.cuentaPorCobrarService = cuentaPorCobrarService;
         this.clienteService = clienteService;
         this.cajaService = cajaService;
+        this.cantidadProductoService = cantidadProductoService;
     }
 
     /**
@@ -91,6 +95,7 @@ public class VentaServiceImpl implements VentaService {
             Long tiendaId, Long clienteId, Long vendedorId, List<NuevaLineaVenta> lineas, MetodoPago metodoPago,
             String correlationId) {
         String correlationIdNormalizado = normalizarCorrelationId(correlationId);
+        lineas.forEach(l -> cantidadProductoService.validarCantidad(l.productoId(), l.cantidad()));
         List<LineaVenta> lineasDominio = lineas.stream()
                 .map(l -> LineaVenta.nueva(l.productoId(), l.cantidad(), l.precioUnitario()))
                 .toList();

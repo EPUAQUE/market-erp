@@ -12,6 +12,7 @@ import com.ais.marketbackend.seguridad.application.services.interfaces.AuthServi
 import com.ais.marketbackend.seguridad.application.services.interfaces.UsuarioService;
 import com.ais.marketbackend.seguridad.domain.exception.AutenticacionFallidaException;
 import com.ais.marketbackend.seguridad.domain.model.PermisosEfectivos;
+import com.ais.marketbackend.seguridad.infrastructure.security.ClienteIpResolver;
 import com.ais.marketbackend.seguridad.infrastructure.security.SeguridadProperties;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +51,7 @@ public class AuthController {
     private final AuthService authService;
     private final UsuarioService usuarioService;
     private final SeguridadProperties properties;
+    private final ClienteIpResolver clienteIpResolver;
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
@@ -168,6 +170,6 @@ public class AuthController {
     }
 
     private String clienteIp(HttpServletRequest request) {
-        return request.getRemoteAddr();
+        return clienteIpResolver.resolver(request);
     }
 }

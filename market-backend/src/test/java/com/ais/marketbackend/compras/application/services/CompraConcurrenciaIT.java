@@ -95,9 +95,10 @@ class CompraConcurrenciaIT {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("admin", null, List.of()));
 
-        GrupoTiendaResumen grupo = grupoTiendaService.crear("G-COMPRA", "Grupo de prueba compra");
+        String sufijo = String.valueOf(System.nanoTime() % 1_000_000_000L);
+        GrupoTiendaResumen grupo = grupoTiendaService.crear("G-COMPRA-" + sufijo, "Grupo de prueba compra");
         TiendaResumen tienda =
-                tiendaService.crear("T-COMPRA", "Tienda de prueba compra", null, null, null, grupo.id());
+                tiendaService.crear("T-COMPRA-" + sufijo, "Tienda de prueba compra", null, null, null, grupo.id());
         tiendaId = tienda.id();
     }
 
@@ -133,6 +134,48 @@ class CompraConcurrenciaIT {
 
         InventarioResumen inventario = inventarioService.obtener(tiendaId, producto.id());
         assertThat(inventario.existenciaActual()).isEqualByComparingTo(new BigDecimal("10"));
+    }
+
+    /**
+     * Primer ingreso de un producto en la tienda (sin fila de inventario todavía)
+     * desde dos compras distintas a la vez. Antes, la segunda chocaba contra la
+     * restricción única al crear la fila dentro de la transacción de recibir() y
+     * fallaba con 500; ahora ambas suman.
+     */
+    @Test
+    void dosRecepcionesConcurrentesDeComprasDistintasDeUnProductoNuevoAmbasSuman() throws Exception {
+        CategoriaResumen categoria = categoriaService.crear("Categoria nuevo " + System.nanoTime(), null);
+        MarcaResumen marca = marcaService.crear("Marca nuevo " + System.nanoTime());
+        UnidadMedidaResumen unidad = unidadMedidaService.crear("Unidad nuevo " + System.nanoTime(), "u");
+        ProductoResumen producto = productoService.crear(
+                "SKU-NUEVO-" + System.nanoTime(), null, "Producto nuevo concurrente", null, null,
+                categoria.id(), marca.id(), unidad.id(), null);
+        ProveedorResumen proveedor = proveedorService.crear(
+                "NIT" + (System.nanoTime() % 100_000_000L), "Proveedor nuevo concurrente", null, null, null);
+        productoTiendaService.asignar(
+                producto.id(), tiendaId, new BigDecimal("12.50"), BigDecimal.ZERO, new BigDecimal("500"), true, true);
+
+        CompraResumen compraA = compraService.crear(
+                tiendaId, proveedor.id(),
+                List.of(new NuevaLineaCompra(producto.id(), new BigDecimal("10"), new BigDecimal("5.00"))));
+        CompraResumen compraB = compraService.crear(
+                tiendaId, proveedor.id(),
+                List.of(new NuevaLineaCompra(producto.id(), new BigDecimal("4"), new BigDecimal("6.00"))));
+
+        List<Callable<Boolean>> tareas = List.of(
+                () -> recibirSiEsPosible(compraA.id()), () -> recibirSiEsPosible(compraB.id()));
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        List<Boolean> resultados;
+        try {
+            List<Future<Boolean>> futuros = executor.invokeAll(tareas);
+            resultados = futuros.stream().map(this::obtenerResultado).toList();
+        } finally {
+            executor.shutdown();
+        }
+
+        assertThat(resultados).containsOnly(true);
+        InventarioResumen inventario = inventarioService.obtener(tiendaId, producto.id());
+        assertThat(inventario.existenciaActual()).isEqualByComparingTo(new BigDecimal("14"));
     }
 
     private boolean recibirSiEsPosible(Long compraId) {

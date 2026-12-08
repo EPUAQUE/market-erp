@@ -36,8 +36,11 @@ const fotos = ref<string[]>([])
 const indice = ref(0)
 const fotoActual = computed(() => fotos.value[indice.value] ?? props.src)
 let arrastre: { inicioX: number; inicioY: number; x: number; y: number; movido: boolean } | null = null
+/** Cuenta las aperturas: la galería que llega tarde de una apertura anterior se descarta. */
+let apertura = 0
 
 function abrir() {
+  const estaApertura = ++apertura
   zoom.value = { ...SIN_ZOOM }
   fotos.value = [props.src]
   indice.value = 0
@@ -45,7 +48,7 @@ function abrir() {
   props
     .cargarGaleria?.()
     .then((galeria) => {
-      if (!abierto.value || galeria.length === 0) return
+      if (!abierto.value || estaApertura !== apertura || galeria.length === 0) return
       fotos.value = galeria
       indice.value = Math.max(0, galeria.indexOf(props.src))
     })

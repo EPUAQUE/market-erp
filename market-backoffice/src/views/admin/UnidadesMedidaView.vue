@@ -17,11 +17,20 @@ const pageSize = ref(10)
 
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
-const form = ref({ nombre: '', abreviacion: '' })
+const form = ref({ nombre: '', abreviacion: '', permiteFraccion: false })
 
 const COLUMNAS_FILTRO: FiltroColumna<UnidadMedida>[] = [
   { clave: 'nombre', tipo: 'texto', valor: (u) => u.nombre },
   { clave: 'abreviacion', tipo: 'texto', valor: (u) => u.abreviacion },
+  {
+    clave: 'permiteFraccion',
+    tipo: 'opciones',
+    valor: (u) => (u.permiteFraccion ? 'S' : 'N'),
+    opciones: [
+      { valor: 'S', etiqueta: 'Sí' },
+      { valor: 'N', etiqueta: 'No' },
+    ],
+  },
   {
     clave: 'estado',
     tipo: 'opciones',
@@ -50,20 +59,24 @@ const modalTitle = computed(() => (editingId.value !== null ? 'Editar unidad' : 
 
 function abrirCrear() {
   editingId.value = null
-  form.value = { nombre: '', abreviacion: '' }
+  form.value = { nombre: '', abreviacion: '', permiteFraccion: false }
   showForm.value = true
 }
 
 function abrirEditar(unidad: UnidadMedida) {
   editingId.value = unidad.id
-  form.value = { nombre: unidad.nombre, abreviacion: unidad.abreviacion }
+  form.value = {
+    nombre: unidad.nombre,
+    abreviacion: unidad.abreviacion,
+    permiteFraccion: unidad.permiteFraccion ?? false,
+  }
   showForm.value = true
 }
 
 async function onSubmit() {
   const ok = editingId.value
-    ? await actualizar(editingId.value, form.value.nombre, form.value.abreviacion)
-    : await crear(form.value.nombre, form.value.abreviacion)
+    ? await actualizar(editingId.value, form.value.nombre, form.value.abreviacion, form.value.permiteFraccion)
+    : await crear(form.value.nombre, form.value.abreviacion, form.value.permiteFraccion)
   if (ok) showForm.value = false
 }
 
@@ -126,6 +139,16 @@ onMounted(cargar)
             />
           </div>
         </div>
+        <label class="flex items-start gap-2 text-sm">
+          <input v-model="form.permiteFraccion" type="checkbox" class="mt-0.5" />
+          <span>
+            <span class="font-medium">Se vende por peso (permite decimales)</span>
+            <span class="block text-mk-text/60">
+              Para productos a granel como tomate, papa o granos: permite vender 0.25 o 1.5. Las demás
+              unidades solo aceptan cantidades enteras.
+            </span>
+          </span>
+        </label>
         <p v-if="saveError" class="text-sm text-mk-danger" role="alert">{{ saveError }}</p>
         <div class="flex justify-end gap-2">
           <button
@@ -152,6 +175,7 @@ onMounted(cargar)
           <tr>
             <th class="px-4 py-2 font-medium">Nombre</th>
             <th class="px-4 py-2 font-medium">Abreviación</th>
+            <th class="px-4 py-2 font-medium">Por peso</th>
             <th class="px-4 py-2 font-medium">Estado</th>
             <th class="px-4 py-2 font-medium">Acciones</th>
           </tr>
@@ -174,6 +198,16 @@ onMounted(cargar)
             </th>
             <th class="px-4 py-1.5 font-normal">
               <select
+                v-model="filtrosColumna.permiteFraccion"
+                class="mk-input w-full rounded border border-mk-border bg-transparent px-2 py-1 text-xs"
+              >
+                <option value="">Todos</option>
+                <option value="S">Sí</option>
+                <option value="N">No</option>
+              </select>
+            </th>
+            <th class="px-4 py-1.5 font-normal">
+              <select
                 v-model="filtrosColumna.estado"
                 class="mk-input w-full rounded border border-mk-border bg-transparent px-2 py-1 text-xs"
               >
@@ -187,17 +221,18 @@ onMounted(cargar)
         </thead>
         <tbody>
           <tr v-if="listLoading">
-            <td colspan="4" class="px-4 py-6 text-center text-mk-text/60">Cargando…</td>
+            <td colspan="5" class="px-4 py-6 text-center text-mk-text/60">Cargando…</td>
           </tr>
           <tr v-else-if="listError">
-            <td colspan="4" class="px-4 py-6 text-center text-mk-danger">{{ listError }}</td>
+            <td colspan="5" class="px-4 py-6 text-center text-mk-danger">{{ listError }}</td>
           </tr>
           <tr v-else-if="paged.length === 0">
-            <td colspan="4" class="px-4 py-6 text-center text-mk-text/60">Sin resultados.</td>
+            <td colspan="5" class="px-4 py-6 text-center text-mk-text/60">Sin resultados.</td>
           </tr>
           <tr v-for="unidad in paged" :key="unidad.id" class="border-b border-mk-border last:border-0">
             <td class="px-4 py-2">{{ unidad.nombre }}</td>
             <td class="px-4 py-2">{{ unidad.abreviacion }}</td>
+            <td class="px-4 py-2">{{ unidad.permiteFraccion ? 'Sí' : 'No' }}</td>
             <td class="px-4 py-2">
               <EstadoBadge
                 :variant="unidad.estado === 'ACTIVA' ? 'success' : 'neutral'"

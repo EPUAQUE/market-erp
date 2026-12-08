@@ -8,6 +8,10 @@ class LineaCarritoIsar {
   late String nombre;
   late String precioUnitario;
   late String cantidad;
+
+  /// Venta por peso (campos aditivos, nullable para filas ya encoladas).
+  bool? permiteFraccion;
+  String? unidadAbreviacion;
 }
 
 /// Una venta creada sin conexión, en cola para sincronizar. `id` es el

@@ -6,6 +6,7 @@ import '../../../productos/application/imagenes_producto_provider.dart';
 import '../../../productos/data/producto_catalogo.dart';
 import '../../application/carrito_notifier.dart';
 import '../barcode_scanner_screen.dart';
+import '../dialogo_peso.dart';
 import '../../../../shared/widgets/visor_imagen.dart';
 import 'pos_colors.dart';
 
@@ -47,7 +48,7 @@ class _ColumnaProductosState extends ConsumerState<ColumnaProductos> {
           );
           return;
         }
-        ref.read(carritoProvider.notifier).agregarProducto(producto);
+        agregarAlCarrito(context, ref, producto);
         _searchController.clear();
         ref.read(busquedaProductoProvider.notifier).limpiar();
         return;
@@ -213,9 +214,7 @@ class ProductoCard extends ConsumerWidget {
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: vendible
-            ? () => ref.read(carritoProvider.notifier).agregarProducto(producto)
-            : null,
+        onTap: vendible ? () => agregarAlCarrito(context, ref, producto) : null,
         // Tocar agrega al carrito (lo más rápido en caja); mantener
         // presionado abre la foto en grande con zoom.
         onLongPress: Environment.resolverImagenUrl(producto.imagenUrl) == null
@@ -319,4 +318,27 @@ class ProductoCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Agrega un producto al carrito. Los productos por peso (Libra) primero
+/// piden cuánto pesa lo que lleva el cliente; los demás entran de a 1.
+Future<void> agregarAlCarrito(
+  BuildContext context,
+  WidgetRef ref,
+  ProductoCatalogo producto,
+) async {
+  if (!producto.permiteFraccion) {
+    ref.read(carritoProvider.notifier).agregarProducto(producto);
+    return;
+  }
+  final libras = await pedirPeso(
+    context,
+    nombreProducto: producto.nombre,
+    precioPorLibra: producto.precioVenta,
+    unidadAbreviacion: producto.unidadAbreviacion ?? 'lb',
+  );
+  if (libras == null || !context.mounted) return;
+  ref
+      .read(carritoProvider.notifier)
+      .agregarProducto(producto, cantidad: libras);
 }

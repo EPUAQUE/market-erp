@@ -1,29 +1,45 @@
 import 'package:decimal/decimal.dart';
+import 'peso.dart';
 
-/// Una línea del carrito. Cantidad es `int`: los productos se venden por
-/// unidades enteras, nunca fraccionadas (decisión del cliente — el backend
-/// también exige entero, ver `market-backend` Fase de cantidades enteras).
+/// Una línea del carrito. Cantidad es `Decimal`: los productos por unidad
+/// siempre llevan enteros (el carrito solo suma/resta de 1 en 1), y los que se
+/// venden por peso ([permiteFraccion], p. ej. Libra) llevan hasta 4 decimales.
+/// El backend valida lo mismo por la unidad de medida del producto.
 class LineaCarrito {
   const LineaCarrito({
     required this.productoId,
     required this.nombre,
     required this.precioUnitario,
     required this.cantidad,
+    this.permiteFraccion = false,
+    this.unidadAbreviacion,
   });
 
   final int productoId;
   final String nombre;
   final Decimal precioUnitario;
-  final int cantidad;
+  final Decimal cantidad;
+  final bool permiteFraccion;
+  final String? unidadAbreviacion;
 
-  Decimal get subtotal => precioUnitario * cantidad.toDecimal();
+  /// Redondeado a centavos por línea, igual que `LineaVenta.subtotal()` en el
+  /// backend: 0.3333 lb × Q7.25 se cobra Q2.42 y el ticket suma exacto.
+  Decimal get subtotal => (precioUnitario * cantidad).round(scale: 2);
 
-  LineaCarrito conCantidad(int nuevaCantidad) {
+  String get cantidadTexto => formatearCantidad(
+    cantidad,
+    permiteFraccion: permiteFraccion,
+    unidadAbreviacion: unidadAbreviacion,
+  );
+
+  LineaCarrito conCantidad(Decimal nuevaCantidad) {
     return LineaCarrito(
       productoId: productoId,
       nombre: nombre,
       precioUnitario: precioUnitario,
       cantidad: nuevaCantidad,
+      permiteFraccion: permiteFraccion,
+      unidadAbreviacion: unidadAbreviacion,
     );
   }
 }
@@ -51,8 +67,8 @@ class CarritoState {
     return CarritoState(lineas: copia);
   }
 
-  CarritoState actualizarCantidad(int productoId, int cantidad) {
-    if (cantidad <= 0) return quitar(productoId);
+  CarritoState actualizarCantidad(int productoId, Decimal cantidad) {
+    if (cantidad <= Decimal.zero) return quitar(productoId);
     final copia = lineas
         .map((l) => l.productoId == productoId ? l.conCantidad(cantidad) : l)
         .toList();

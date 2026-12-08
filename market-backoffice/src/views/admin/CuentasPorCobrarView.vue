@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ConfirmacionDialog from '@/components/common/ConfirmacionDialog.vue'
+import { useConfirmacion } from '@/composables/useConfirmacion'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useCuentasPorCobrar } from '@/composables/useCuentasPorCobrar'
 import { useTiendas } from '@/composables/useTiendas'
@@ -94,8 +96,17 @@ async function onCobrar(cuenta: CuentaPorCobrar) {
   if (ok) montoCobro.value = ''
 }
 
+const confirmacion = useConfirmacion()
+
 function onAnular(cuenta: CuentaPorCobrar) {
-  if (tiendaId.value !== null) anular(tiendaId.value, cuenta)
+  const id = tiendaId.value
+  if (id === null) return
+  confirmacion.pedir({
+    titulo: 'Anular cuenta por cobrar',
+    mensaje: `¿Anular la cuenta por cobrar #${cuenta.id}? Esta acción no se puede deshacer.`,
+    textoConfirmar: 'Anular cuenta',
+    ejecutar: () => anular(id, cuenta),
+  })
 }
 
 const cuentaEnDetalle = computed(() => items.value.find((c) => c.id === detalleAbiertoId.value) ?? null)
@@ -301,5 +312,11 @@ onMounted(async () => {
         </table>
       </div>
     </div>
+    <ConfirmacionDialog
+      :accion="confirmacion.pendiente.value"
+      :ejecutando="confirmacion.ejecutando.value"
+      @confirmar="confirmacion.confirmar"
+      @cancelar="confirmacion.cancelar"
+    />
   </div>
 </template>

@@ -20,6 +20,7 @@ import com.ais.marketbackend.seguridad.domain.exception.AutenticacionFallidaExce
 import com.ais.marketbackend.seguridad.domain.exception.TokenResetInvalidoException;
 import com.ais.marketbackend.seguridad.domain.model.EstadoUsuario;
 import com.ais.marketbackend.seguridad.domain.model.PermisosEfectivos;
+import com.ais.marketbackend.seguridad.infrastructure.security.ClienteIpResolver;
 import com.ais.marketbackend.seguridad.infrastructure.security.SeguridadProperties;
 import com.ais.marketbackend.shared.exceptions.GlobalExceptionHandler;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -50,7 +51,7 @@ class AuthControllerTest {
                 new SeguridadProperties.RefreshToken(Duration.ofDays(30)),
                 null, null, null, null, null, null);
 
-        controller = new AuthController(authService, usuarioService, properties);
+        controller = new AuthController(authService, usuarioService, properties, new ClienteIpResolver(properties));
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler(new SimpleMeterRegistry(), (tipo, correlationId, detalle) -> { }))
                 .build();

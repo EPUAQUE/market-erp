@@ -7,7 +7,6 @@ import com.ais.marketbackend.inventario.application.dtos.InventarioResumen;
 import com.ais.marketbackend.inventario.application.dtos.MovimientoInventarioResumen;
 import com.ais.marketbackend.inventario.application.services.interfaces.InventarioService;
 import com.ais.marketbackend.inventario.domain.exception.MovimientoNoPermitidoException;
-import com.ais.marketbackend.inventario.domain.exception.ReferenciaInvalidaException;
 import com.ais.marketbackend.inventario.domain.model.Inventario;
 import com.ais.marketbackend.inventario.domain.model.MovimientoInventario;
 import com.ais.marketbackend.inventario.domain.model.TipoMovimiento;
@@ -102,18 +101,14 @@ public class InventarioServiceImpl implements InventarioService {
                     "El producto " + productoId + " no admite venta en la tienda " + tiendaId + ".");
         }
 
-        try {
-            return transactionTemplate.execute(status -> intentarRegistrarMovimiento(
-                    tiendaId, productoId, cantidad, costoUnitario, tipoMovimiento, origenId));
-        } catch (ReferenciaInvalidaException colisionDeCreacionConcurrente) {
-            return transactionTemplate.execute(status -> intentarRegistrarMovimiento(
-                    tiendaId, productoId, cantidad, costoUnitario, tipoMovimiento, origenId));
-        }
+        return transactionTemplate.execute(status -> intentarRegistrarMovimiento(
+                tiendaId, productoId, cantidad, costoUnitario, tipoMovimiento, origenId));
     }
 
     private InventarioResumen intentarRegistrarMovimiento(
             Long tiendaId, Long productoId, BigDecimal cantidad, BigDecimal costoUnitario,
             TipoMovimiento tipoMovimiento, Long origenId) {
+        inventarioRepository.crearSiNoExiste(tiendaId, productoId);
         Inventario inventario = inventarioRepository.findByTiendaIdAndProductoIdConBloqueo(tiendaId, productoId)
                 .orElseGet(() -> Inventario.nuevo(tiendaId, productoId));
 

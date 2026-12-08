@@ -12,4 +12,5 @@ public class UnidadMedidaResponse {
     String nombre;
     String abreviacion;
     EstadoUnidadMedida estado;
+    boolean permiteFraccion;
 }

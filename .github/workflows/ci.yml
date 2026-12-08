@@ -136,9 +136,22 @@ jobs:
 
       # APK de release en TODOS los PRs (antes solo en main): un build de
       # Android roto (p. ej. reglas R8 de un plugin nativo nuevo, PR #43/#44)
-      # debe frenar el PR, no aparecer después del merge. Firma con la debug
-      # key (no hay signingConfigs propio todavía) — smoke build, no para
-      # publicar. El artifact se sube solo en main. Ver PLAN_MEJORAS.md Fase 9.
+      # debe frenar el PR, no aparecer después del merge. Ver PLAN_MEJORAS.md
+      # Fase 9.
+      #
+      # El build release exige android/key.properties (ya no firma con la llave
+      # debug, ver "Firma del APK release" en market-flutter/CLAUDE.md). Acá se
+      # genera una llave desechable que vive solo en este job: el APK resultante
+      # es un smoke build y NO sirve para publicar ni para instalar encima de
+      # uno firmado con la llave real.
+      - name: Llave desechable para el build de prueba
+        working-directory: market-flutter/android
+        run: |
+          keytool -genkeypair -noprompt -keystore ci-smoke.jks -alias ci \
+            -storepass ci-smoke-pass -keypass ci-smoke-pass \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI smoke build"
+          printf 'storeFile=ci-smoke.jks\nstorePassword=ci-smoke-pass\nkeyAlias=ci\nkeyPassword=ci-smoke-pass\n' > key.properties
+
       - name: Build APK release
         working-directory: market-flutter
         run: flutter build apk --release --dart-define=API_BASE_URL=https://ci-placeholder.invalid
@@ -147,7 +160,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: market-flutter-release-apk
+          name: market-flutter-smoke-apk-no-publicable
           path: market-flutter/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 

@@ -41,7 +41,8 @@ class CompraServiceImplTest {
         compraRepository = mock(CompraRepository.class);
         inventarioService = mock(InventarioService.class);
         cuentaPorPagarService = mock(CuentaPorPagarService.class);
-        compraService = new CompraServiceImpl(compraRepository, inventarioService, cuentaPorPagarService);
+        compraService = new CompraServiceImpl(
+                compraRepository, inventarioService, cuentaPorPagarService, mock(com.ais.marketbackend.productos.application.services.interfaces.CantidadProductoService.class));
         when(compraRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 

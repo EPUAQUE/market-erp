@@ -49,22 +49,32 @@ const ProductoCatalogoIsarSchema = CollectionSchema(
       type: IsarType.string,
     ),
     r'nombre': PropertySchema(id: 6, name: r'nombre', type: IsarType.string),
-    r'permitirVenta': PropertySchema(
+    r'permiteFraccion': PropertySchema(
       id: 7,
+      name: r'permiteFraccion',
+      type: IsarType.bool,
+    ),
+    r'permitirVenta': PropertySchema(
+      id: 8,
       name: r'permitirVenta',
       type: IsarType.bool,
     ),
     r'precioVenta': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'precioVenta',
       type: IsarType.string,
     ),
     r'productoId': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'productoId',
       type: IsarType.long,
     ),
-    r'tiendaId': PropertySchema(id: 10, name: r'tiendaId', type: IsarType.long),
+    r'tiendaId': PropertySchema(id: 11, name: r'tiendaId', type: IsarType.long),
+    r'unidadAbreviacion': PropertySchema(
+      id: 12,
+      name: r'unidadAbreviacion',
+      type: IsarType.string,
+    ),
   },
 
   estimateSize: _productoCatalogoIsarEstimateSize,
@@ -110,6 +120,12 @@ int _productoCatalogoIsarEstimateSize(
   }
   bytesCount += 3 + object.nombre.length * 3;
   bytesCount += 3 + object.precioVenta.length * 3;
+  {
+    final value = object.unidadAbreviacion;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   return bytesCount;
 }
 
@@ -126,10 +142,12 @@ void _productoCatalogoIsarSerialize(
   writer.writeString(offsets[4], object.existenciaActual);
   writer.writeString(offsets[5], object.imagenUrl);
   writer.writeString(offsets[6], object.nombre);
-  writer.writeBool(offsets[7], object.permitirVenta);
-  writer.writeString(offsets[8], object.precioVenta);
-  writer.writeLong(offsets[9], object.productoId);
-  writer.writeLong(offsets[10], object.tiendaId);
+  writer.writeBool(offsets[7], object.permiteFraccion);
+  writer.writeBool(offsets[8], object.permitirVenta);
+  writer.writeString(offsets[9], object.precioVenta);
+  writer.writeLong(offsets[10], object.productoId);
+  writer.writeLong(offsets[11], object.tiendaId);
+  writer.writeString(offsets[12], object.unidadAbreviacion);
 }
 
 ProductoCatalogoIsar _productoCatalogoIsarDeserialize(
@@ -146,10 +164,12 @@ ProductoCatalogoIsar _productoCatalogoIsarDeserialize(
   object.existenciaActual = reader.readString(offsets[4]);
   object.imagenUrl = reader.readStringOrNull(offsets[5]);
   object.nombre = reader.readString(offsets[6]);
-  object.permitirVenta = reader.readBool(offsets[7]);
-  object.precioVenta = reader.readString(offsets[8]);
-  object.productoId = reader.readLong(offsets[9]);
-  object.tiendaId = reader.readLong(offsets[10]);
+  object.permiteFraccion = reader.readBoolOrNull(offsets[7]);
+  object.permitirVenta = reader.readBool(offsets[8]);
+  object.precioVenta = reader.readString(offsets[9]);
+  object.productoId = reader.readLong(offsets[10]);
+  object.tiendaId = reader.readLong(offsets[11]);
+  object.unidadAbreviacion = reader.readStringOrNull(offsets[12]);
   return object;
 }
 
@@ -175,13 +195,17 @@ P _productoCatalogoIsarDeserializeProp<P>(
     case 6:
       return (reader.readString(offset)) as P;
     case 7:
-      return (reader.readBool(offset)) as P;
+      return (reader.readBoolOrNull(offset)) as P;
     case 8:
-      return (reader.readString(offset)) as P;
+      return (reader.readBool(offset)) as P;
     case 9:
-      return (reader.readLong(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 10:
       return (reader.readLong(offset)) as P;
+    case 11:
+      return (reader.readLong(offset)) as P;
+    case 12:
+      return (reader.readStringOrNull(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
   }
@@ -1627,6 +1651,45 @@ extension ProductoCatalogoIsarQueryFilter
     ProductoCatalogoIsar,
     QAfterFilterCondition
   >
+  permiteFraccionIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'permiteFraccion'),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  permiteFraccionIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'permiteFraccion'),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  permiteFraccionEqualTo(bool? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'permiteFraccion', value: value),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
   permitirVentaEqualTo(bool value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(
@@ -1957,6 +2020,213 @@ extension ProductoCatalogoIsarQueryFilter
       );
     });
   }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNull(property: r'unidadAbreviacion'),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        const FilterCondition.isNotNull(property: r'unidadAbreviacion'),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionEqualTo(String? value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(
+          include: include,
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.lessThan(
+          include: include,
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.between(
+          property: r'unidadAbreviacion',
+          lower: lower,
+          includeLower: includeLower,
+          upper: upper,
+          includeUpper: includeUpper,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionStartsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.startsWith(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionEndsWith(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.endsWith(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.contains(
+          property: r'unidadAbreviacion',
+          value: value,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.matches(
+          property: r'unidadAbreviacion',
+          wildcard: pattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.equalTo(property: r'unidadAbreviacion', value: ''),
+      );
+    });
+  }
+
+  QueryBuilder<
+    ProductoCatalogoIsar,
+    ProductoCatalogoIsar,
+    QAfterFilterCondition
+  >
+  unidadAbreviacionIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(
+        FilterCondition.greaterThan(property: r'unidadAbreviacion', value: ''),
+      );
+    });
+  }
 }
 
 extension ProductoCatalogoIsarQueryObject
@@ -2076,6 +2346,20 @@ extension ProductoCatalogoIsarQuerySortBy
   }
 
   QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  sortByPermiteFraccion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'permiteFraccion', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  sortByPermiteFraccionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'permiteFraccion', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
   sortByPermitirVenta() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'permitirVenta', Sort.asc);
@@ -2128,6 +2412,20 @@ extension ProductoCatalogoIsarQuerySortBy
   sortByTiendaIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'tiendaId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  sortByUnidadAbreviacion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unidadAbreviacion', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  sortByUnidadAbreviacionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unidadAbreviacion', Sort.desc);
     });
   }
 }
@@ -2247,6 +2545,20 @@ extension ProductoCatalogoIsarQuerySortThenBy
   }
 
   QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  thenByPermiteFraccion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'permiteFraccion', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  thenByPermiteFraccionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'permiteFraccion', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
   thenByPermitirVenta() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'permitirVenta', Sort.asc);
@@ -2299,6 +2611,20 @@ extension ProductoCatalogoIsarQuerySortThenBy
   thenByTiendaIdDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'tiendaId', Sort.desc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  thenByUnidadAbreviacion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unidadAbreviacion', Sort.asc);
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QAfterSortBy>
+  thenByUnidadAbreviacionDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'unidadAbreviacion', Sort.desc);
     });
   }
 }
@@ -2364,6 +2690,13 @@ extension ProductoCatalogoIsarQueryWhereDistinct
   }
 
   QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QDistinct>
+  distinctByPermiteFraccion() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'permiteFraccion');
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QDistinct>
   distinctByPermitirVenta() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'permitirVenta');
@@ -2388,6 +2721,16 @@ extension ProductoCatalogoIsarQueryWhereDistinct
   distinctByTiendaId() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'tiendaId');
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, ProductoCatalogoIsar, QDistinct>
+  distinctByUnidadAbreviacion({bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(
+        r'unidadAbreviacion',
+        caseSensitive: caseSensitive,
+      );
     });
   }
 }
@@ -2454,6 +2797,13 @@ extension ProductoCatalogoIsarQueryProperty
     });
   }
 
+  QueryBuilder<ProductoCatalogoIsar, bool?, QQueryOperations>
+  permiteFraccionProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'permiteFraccion');
+    });
+  }
+
   QueryBuilder<ProductoCatalogoIsar, bool, QQueryOperations>
   permitirVentaProperty() {
     return QueryBuilder.apply(this, (query) {
@@ -2478,6 +2828,13 @@ extension ProductoCatalogoIsarQueryProperty
   QueryBuilder<ProductoCatalogoIsar, int, QQueryOperations> tiendaIdProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'tiendaId');
+    });
+  }
+
+  QueryBuilder<ProductoCatalogoIsar, String?, QQueryOperations>
+  unidadAbreviacionProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'unidadAbreviacion');
     });
   }
 }

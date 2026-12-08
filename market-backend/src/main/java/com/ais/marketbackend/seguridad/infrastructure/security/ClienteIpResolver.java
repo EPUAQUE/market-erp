@@ -6,6 +6,7 @@ import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,6 +32,7 @@ public class ClienteIpResolver {
 
     private final List<Rango> proxiesConfiables;
 
+    @Autowired
     public ClienteIpResolver(SeguridadProperties properties) {
         this(properties.network() == null ? List.of() : properties.network().trustedProxies());
     }

@@ -30,22 +30,31 @@ public class AuditEventRepositoryAdapter implements AuditEventRepository {
     }
 
     @Override
-    public Pagina<AuditEvent> listarTodo(int pagina, int tamano) {
-        return PaginaMapper.desde(
-                jpaRepository.findAll(PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO)).map(mapper::toDomain));
+    public Pagina<AuditEvent> listarTodo(String accion, int pagina, int tamano) {
+        PageRequest pageable = PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO);
+        return PaginaMapper.desde((accion == null
+                ? jpaRepository.findAll(pageable)
+                : jpaRepository.findByAccion(accion, pageable)).map(mapper::toDomain));
     }
 
     @Override
-    public Pagina<AuditEvent> listarPorTienda(Long tiendaId, int pagina, int tamano) {
-        return PaginaMapper.desde(jpaRepository
-                .findByTiendaId(tiendaId, PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO))
-                .map(mapper::toDomain));
+    public Pagina<AuditEvent> listarPorTienda(Long tiendaId, String accion, int pagina, int tamano) {
+        PageRequest pageable = PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO);
+        return PaginaMapper.desde((accion == null
+                ? jpaRepository.findByTiendaId(tiendaId, pageable)
+                : jpaRepository.findByTiendaIdAndAccion(tiendaId, accion, pageable)).map(mapper::toDomain));
     }
 
     @Override
-    public Pagina<AuditEvent> listarPorTiendas(Set<Long> tiendaIds, int pagina, int tamano) {
-        return PaginaMapper.desde(jpaRepository
-                .findByTiendaIdIn(tiendaIds, PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO))
-                .map(mapper::toDomain));
+    public boolean existe(String accion, Long tiendaId, String correlationId) {
+        return jpaRepository.existsByAccionAndTiendaIdAndCorrelationId(accion, tiendaId, correlationId);
+    }
+
+    @Override
+    public Pagina<AuditEvent> listarPorTiendas(Set<Long> tiendaIds, String accion, int pagina, int tamano) {
+        PageRequest pageable = PageRequest.of(pagina, tamano, MAS_RECIENTE_PRIMERO);
+        return PaginaMapper.desde((accion == null
+                ? jpaRepository.findByTiendaIdIn(tiendaIds, pageable)
+                : jpaRepository.findByTiendaIdInAndAccion(tiendaIds, accion, pageable)).map(mapper::toDomain));
     }
 }

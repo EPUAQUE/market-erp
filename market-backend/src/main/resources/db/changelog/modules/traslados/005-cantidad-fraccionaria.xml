@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!-- Venta por peso (dic 2026): el cliente ahora vende a granel (tomate, papa,
+         pasas, granos) por libra. Revierte en parte traslados/004-cantidad-entera.xml: la cantidad
+         vuelve a admitir decimales, ahora 4 (1 oz = 0.0625 lb exacto). Ampliar la
+         escala no pierde datos. Que un producto pueda o no usar fracción lo decide
+         unidad_medida.permite_fraccion en la capa de aplicación, no la columna.
+         El rollback falla a propósito si ya hay cantidades fraccionarias, en vez
+         de redondearlas en silencio. -->
+    <changeSet id="traslados-005-cantidad-fraccionaria" author="market-backend">
+        <sql>
+            ALTER TABLE linea_traslado ALTER COLUMN cantidad TYPE NUMERIC(12,4);
+        </sql>
+        <rollback>
+            <sql splitStatements="false">
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM linea_traslado WHERE cantidad != TRUNC(cantidad)) THEN
+        RAISE EXCEPTION 'Hay cantidades fraccionarias en linea_traslado; no se puede volver a enteros.';
+    END IF;
+    ALTER TABLE linea_traslado ALTER COLUMN cantidad TYPE NUMERIC(12,0);
+END
+$$;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -39,30 +39,30 @@ class AuditoriaServiceImplTest {
     @Test
     void alcanceGlobalVeTodoIncluidoSinTienda() {
         when(autorizacion.tiendaIdsPermitidas()).thenReturn(Optional.empty());
-        when(repository.listarTodo(0, 20)).thenReturn(new Pagina<>(List.of(), 0, 20, 0, 0));
+        when(repository.listarTodo(null, 0, 20)).thenReturn(new Pagina<>(List.of(), 0, 20, 0, 0));
 
-        service.listarTodo(0, 20);
+        service.listarTodo(null, 0, 20);
 
-        verify(repository).listarTodo(0, 20);
-        verify(repository, never()).listarPorTiendas(any(), anyInt(), anyInt());
+        verify(repository).listarTodo(null, 0, 20);
+        verify(repository, never()).listarPorTiendas(any(), any(), anyInt(), anyInt());
     }
 
     @Test
     void usuarioDeTiendaSoloVeSusTiendas() {
         when(autorizacion.tiendaIdsPermitidas()).thenReturn(Optional.of(Set.of(3L)));
-        when(repository.listarPorTiendas(Set.of(3L), 0, 20)).thenReturn(new Pagina<>(List.of(), 0, 20, 0, 0));
+        when(repository.listarPorTiendas(Set.of(3L), null, 0, 20)).thenReturn(new Pagina<>(List.of(), 0, 20, 0, 0));
 
-        service.listarTodo(0, 20);
+        service.listarTodo(null, 0, 20);
 
-        verify(repository).listarPorTiendas(Set.of(3L), 0, 20);
-        verify(repository, never()).listarTodo(anyInt(), anyInt());
+        verify(repository).listarPorTiendas(Set.of(3L), null, 0, 20);
+        verify(repository, never()).listarTodo(any(), anyInt(), anyInt());
     }
 
     @Test
     void usuarioSinTiendasNoVeNada() {
         when(autorizacion.tiendaIdsPermitidas()).thenReturn(Optional.of(Set.of()));
 
-        assertThat(service.listarTodo(0, 20).contenido()).isEmpty();
+        assertThat(service.listarTodo(null, 0, 20).contenido()).isEmpty();
         verifyNoInteractions(repository);
     }
 
@@ -70,7 +70,7 @@ class AuditoriaServiceImplTest {
     void listarPorTiendaFueraDeAlcanceSeRechaza() {
         doThrow(new AccessDeniedException("fuera")).when(autorizacion).exigirAcceso(9L);
 
-        assertThatThrownBy(() -> service.listarPorTienda(9L, 0, 20)).isInstanceOf(AccessDeniedException.class);
-        verify(repository, never()).listarPorTienda(anyLong(), anyInt(), anyInt());
+        assertThatThrownBy(() -> service.listarPorTienda(9L, null, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        verify(repository, never()).listarPorTienda(anyLong(), any(), anyInt(), anyInt());
     }
 }

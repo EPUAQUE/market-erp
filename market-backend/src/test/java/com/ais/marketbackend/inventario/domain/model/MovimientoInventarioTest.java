@@ -16,9 +16,9 @@ class MovimientoInventarioTest {
     }
 
     @Test
-    void cantidadFraccionariaEsInvalida() {
+    void cantidadConMasDeCuatroDecimalesEsInvalida() {
         assertThatThrownBy(() -> MovimientoInventario.nuevo(
-                1L, 2L, new BigDecimal("2.5"), BigDecimal.ONE, TipoMovimiento.COMPRA, null))
+                1L, 2L, new BigDecimal("2.12345"), BigDecimal.ONE, TipoMovimiento.COMPRA, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

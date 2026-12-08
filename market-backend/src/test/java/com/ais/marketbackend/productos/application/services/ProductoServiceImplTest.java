@@ -13,6 +13,9 @@ import com.ais.marketbackend.productos.domain.model.Producto;
 import com.ais.marketbackend.productos.domain.repository.ProductoRepository;
 import com.ais.marketbackend.shared.domain.Pagina;
 import com.ais.marketbackend.shared.exceptions.ResourceNotFoundException;
+import com.ais.marketbackend.unidadesmedida.application.dtos.UnidadMedidaResumen;
+import com.ais.marketbackend.unidadesmedida.application.services.interfaces.UnidadMedidaService;
+import com.ais.marketbackend.unidadesmedida.domain.model.EstadoUnidadMedida;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,12 +24,14 @@ import org.junit.jupiter.api.Test;
 class ProductoServiceImplTest {
 
     private ProductoRepository productoRepository;
+    private UnidadMedidaService unidadMedidaService;
     private ProductoServiceImpl productoService;
 
     @BeforeEach
     void setUp() {
         productoRepository = mock(ProductoRepository.class);
-        productoService = new ProductoServiceImpl(productoRepository);
+        unidadMedidaService = mock(UnidadMedidaService.class);
+        productoService = new ProductoServiceImpl(productoRepository, unidadMedidaService);
         when(productoRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -49,6 +54,19 @@ class ProductoServiceImplTest {
         ProductoResumen resumen = productoService.obtener(1L);
 
         assertThat(resumen.codigoInterno()).isEqualTo("P001");
+    }
+
+    @Test
+    void elResumenIncluyeLaUnidadYSiPermiteFraccion() {
+        Producto tomate = Producto.nuevo("P002", null, "Tomate", null, null, 1L, 2L, 3L, null);
+        when(productoRepository.findAll(0, 20)).thenReturn(new Pagina<>(List.of(tomate), 0, 20, 1, 1));
+        when(unidadMedidaService.listar())
+                .thenReturn(List.of(new UnidadMedidaResumen(3L, "Libra", "lb", EstadoUnidadMedida.ACTIVA, true)));
+
+        ProductoResumen resumen = productoService.listar(0, 20).contenido().get(0);
+
+        assertThat(resumen.unidadAbreviacion()).isEqualTo("lb");
+        assertThat(resumen.permiteFraccion()).isTrue();
     }
 
     @Test

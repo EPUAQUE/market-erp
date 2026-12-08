@@ -38,23 +38,30 @@ public class AuditoriaServiceImpl implements AuditoriaService, AuditoriaRegistra
     }
 
     @Override
-    public Pagina<AuditEventResumen> listarTodo(int pagina, int tamano) {
+    @Transactional(readOnly = true)
+    public boolean yaRegistrado(String accion, Long tiendaId, String correlationId) {
+        return auditEventRepository.existe(accion, tiendaId, correlationId);
+    }
+
+    @Override
+    public Pagina<AuditEventResumen> listarTodo(String accion, int pagina, int tamano) {
         // Solo un usuario de alcance global ve todo, incluidos los eventos sin tienda
         // (login fallido, rate limit). Uno de tienda ve solo sus tiendas.
         Optional<Set<Long>> permitidas = autorizacionTiendaService.tiendaIdsPermitidas();
         if (permitidas.isEmpty()) {
-            return auditEventRepository.listarTodo(pagina, tamano).map(this::toResumen);
+            return auditEventRepository.listarTodo(accion, pagina, tamano).map(this::toResumen);
         }
         if (permitidas.get().isEmpty()) {
             return new Pagina<>(List.of(), pagina, tamano, 0, 0);
         }
-        return auditEventRepository.listarPorTiendas(permitidas.get(), pagina, tamano).map(this::toResumen);
+        return auditEventRepository.listarPorTiendas(permitidas.get(), accion, pagina, tamano)
+                .map(this::toResumen);
     }
 
     @Override
-    public Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, int pagina, int tamano) {
+    public Pagina<AuditEventResumen> listarPorTienda(Long tiendaId, String accion, int pagina, int tamano) {
         autorizacionTiendaService.exigirAcceso(tiendaId);
-        return auditEventRepository.listarPorTienda(tiendaId, pagina, tamano).map(this::toResumen);
+        return auditEventRepository.listarPorTienda(tiendaId, accion, pagina, tamano).map(this::toResumen);
     }
 
     private AuditEventResumen toResumen(AuditEvent evento) {

@@ -1,13 +1,13 @@
 package com.ais.marketbackend.traslados.api.mappers;
 
+import com.ais.marketbackend.shared.api.Cantidades;
 import com.ais.marketbackend.traslados.api.dtos.responses.LineaTrasladoResponse;
 import com.ais.marketbackend.traslados.api.dtos.responses.TrasladoResponse;
 import com.ais.marketbackend.traslados.application.dtos.LineaTrasladoResumen;
 import com.ais.marketbackend.traslados.application.dtos.TrasladoResumen;
-import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
 
-/** Mapeo manual (no MapStruct) — necesita formatear BigDecimal a String con toPlainString(). */
+/** Mapeo manual (no MapStruct): la cantidad se formatea con {@code Cantidades.formatear}. */
 @Component
 public class TrasladoApiMapper {
 
@@ -26,11 +26,7 @@ public class TrasladoApiMapper {
         return LineaTrasladoResponse.builder()
                 .id(resumen.id())
                 .productoId(resumen.productoId())
-                .cantidad(toPlainString(resumen.cantidad()))
+                .cantidad(Cantidades.formatear(resumen.cantidad()))
                 .build();
-    }
-
-    private String toPlainString(BigDecimal valor) {
-        return valor == null ? null : valor.toPlainString();
     }
 }

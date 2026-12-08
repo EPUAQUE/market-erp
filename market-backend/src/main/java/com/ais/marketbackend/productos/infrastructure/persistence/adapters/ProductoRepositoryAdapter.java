@@ -42,6 +42,11 @@ public class ProductoRepositoryAdapter implements ProductoRepository {
     }
 
     @Override
+    public Optional<Producto> findByIdConBloqueo(Long id) {
+        return jpaRepository.findByIdConBloqueo(id).map(mapper::toDomain);
+    }
+
+    @Override
     public boolean existsByCodigoInterno(String codigoInterno) {
         return jpaRepository.existsByCodigoInterno(codigoInterno);
     }

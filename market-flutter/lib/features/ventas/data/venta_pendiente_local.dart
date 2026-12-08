@@ -61,7 +61,8 @@ class NuevaVentaPendiente {
   final String correlationId;
   final int tiendaId;
 
-  /// Exactamente uno de `clienteId`/`clientePendienteLocalId` es no-nulo.
+  /// A lo sumo uno de `clienteId`/`clientePendienteLocalId` es no-nulo. Ambos
+  /// nulos = Consumidor Final: `SyncEngineNotifier` resuelve su id al sincronizar.
   final int? clienteId;
   final int? clientePendienteLocalId;
   final List<LineaCarrito> lineas;

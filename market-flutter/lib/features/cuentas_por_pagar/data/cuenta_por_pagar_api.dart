@@ -62,10 +62,12 @@ class CuentaPorPagarApi {
     required int tiendaId,
     required int cuentaId,
     required Decimal monto,
+    String? correlationId,
   }) {
     return _client.post<void>(
       '/api/v1/cuentas-por-pagar/tiendas/$tiendaId/$cuentaId/pagos',
-      data: {'monto': monto.toString()},
+      // Clave de idempotencia: reintentar el mismo pago no lo duplica.
+      data: {'monto': monto.toString(), 'correlationId': ?correlationId},
       parser: (_) {},
     );
   }

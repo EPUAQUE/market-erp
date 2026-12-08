@@ -7,6 +7,23 @@ class Environment {
     defaultValue: 'http://localhost:8080',
   );
 
+  /// Un build release que se compiló sin `--dart-define=API_BASE_URL=https://...`
+  /// quedaba apuntando a `http://localhost:8080`: la app "funcionaba" offline y
+  /// nadie notaba que nunca sincronizaba. `main()` muestra una pantalla de error
+  /// en ese caso. Devuelve el problema, o `null` si la configuración sirve.
+  static String? problemaDeConfiguracion({
+    required bool esRelease,
+    String url = apiBaseUrl,
+  }) {
+    if (!esRelease) return null;
+    if (!url.startsWith('https://')) {
+      return 'Este build no tiene configurada la dirección del servidor '
+          '(API_BASE_URL = "$url"). Compílelo con '
+          '--dart-define=API_BASE_URL=https://...';
+    }
+    return null;
+  }
+
   static const Duration apiTimeout = Duration(
     milliseconds: int.fromEnvironment('API_TIMEOUT_MS', defaultValue: 15000),
   );

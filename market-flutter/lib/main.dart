@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/config/environment.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_notifier.dart';
 import 'router/app_router.dart';
@@ -18,7 +20,35 @@ void main() async {
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
   ]);
+  final problema = Environment.problemaDeConfiguracion(esRelease: kReleaseMode);
+  if (problema != null) {
+    runApp(ConfiguracionInvalidaApp(mensaje: problema));
+    return;
+  }
   runApp(const ProviderScope(child: MarketPosApp()));
+}
+
+/// Se muestra en vez de la app cuando el build release está mal configurado
+/// (ver `Environment.problemaDeConfiguracion`).
+class ConfiguracionInvalidaApp extends StatelessWidget {
+  const ConfiguracionInvalidaApp({super.key, required this.mensaje});
+
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(mensaje, textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MarketPosApp extends ConsumerWidget {

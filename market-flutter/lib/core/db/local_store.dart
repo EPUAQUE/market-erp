@@ -38,6 +38,17 @@ abstract class LocalStore {
 
   Future<int> contarVentasPendientes();
 
+  /// Saca la venta de la cola y la guarda como descartada, en una sola
+  /// transacción: nunca queda en ninguna de las dos ni en ambas.
+  Future<void> descartarVentaPendiente(int id, DateTime descartadaEn);
+
+  /// Ventas descartadas que el backend todavía no registró en su historial.
+  Future<List<VentaDescartadaLocal>> listarVentasDescartadas();
+
+  Future<void> eliminarVentaDescartada(int id);
+
+  Future<int> contarVentasDescartadas();
+
   Future<void> encolarMovimientoCajaPendiente(
     NuevoMovimientoCajaPendiente movimiento,
   );

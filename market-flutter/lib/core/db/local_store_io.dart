@@ -8,6 +8,7 @@ import '../../features/clientes/data/cliente_pendiente_isar.dart';
 import '../../features/clientes/data/cliente_pendiente_local.dart';
 import '../../features/productos/data/producto_catalogo.dart';
 import '../../features/productos/data/producto_catalogo_isar.dart';
+import '../../features/ventas/data/venta_descartada_isar.dart';
 import '../../features/ventas/data/venta_pendiente_isar.dart';
 import '../../features/ventas/data/venta_pendiente_local.dart';
 import '../../features/ventas/domain/carrito.dart';
@@ -20,6 +21,7 @@ Future<LocalStore> crearLocalStore() async {
   final isar = await Isar.open([
     ProductoCatalogoIsarSchema,
     VentaPendienteIsarSchema,
+    VentaDescartadaIsarSchema,
     MovimientoCajaPendienteIsarSchema,
     ClientePendienteIsarSchema,
     MetadatoLocalIsarSchema,
@@ -63,6 +65,7 @@ Future<void> _aplicarMigracionSiHaceFalta(Isar isar) async {
 
 Future<bool> _hayAlgoPendiente(Isar isar) async {
   final ventas = await isar.ventaPendienteIsars.count();
+  final descartadas = await isar.ventaDescartadaIsars.count();
   final movimientos = await isar.movimientoCajaPendienteIsars.count();
   // clienteServidorIdIsNull(): un cliente ya sincronizado se conserva
   // solo como mapeo (ver ClientePendienteIsar) — no cuenta como pendiente.
@@ -70,7 +73,7 @@ Future<bool> _hayAlgoPendiente(Isar isar) async {
       .filter()
       .clienteServidorIdIsNull()
       .count();
-  return ventas > 0 || movimientos > 0 || clientes > 0;
+  return ventas > 0 || descartadas > 0 || movimientos > 0 || clientes > 0;
 }
 
 class IsarLocalStore implements LocalStore {
@@ -209,6 +212,60 @@ class IsarLocalStore implements LocalStore {
 
   @override
   Future<int> contarVentasPendientes() => _isar.ventaPendienteIsars.count();
+
+  @override
+  Future<void> descartarVentaPendiente(int id, DateTime descartadaEn) async {
+    await _isar.writeTxn(() async {
+      final venta = await _isar.ventaPendienteIsars.get(id);
+      if (venta == null) return;
+      final total = _aPlano(
+        venta,
+      ).lineas.fold(Decimal.zero, (suma, linea) => suma + linea.subtotal);
+      await _isar.ventaDescartadaIsars.put(
+        VentaDescartadaIsar()
+          ..correlationId = venta.correlationId
+          ..tiendaId = venta.tiendaId
+          ..lineas = venta.lineas
+          ..metodoPago = venta.metodoPago
+          ..total = total.toString()
+          ..motivo = venta.mensajeError
+          ..creadaEn = venta.creadaEn
+          ..descartadaEn = descartadaEn,
+      );
+      await _isar.ventaPendienteIsars.delete(id);
+    });
+  }
+
+  @override
+  Future<List<VentaDescartadaLocal>> listarVentasDescartadas() async {
+    final descartadas = await _isar.ventaDescartadaIsars
+        .where()
+        .sortByDescartadaEn()
+        .findAll();
+    return descartadas
+        .map(
+          (d) => VentaDescartadaLocal(
+            id: d.id,
+            correlationId: d.correlationId,
+            tiendaId: d.tiendaId,
+            lineas: d.lineas.map(_lineaAPlano).toList(),
+            metodoPago: d.metodoPago,
+            total: Decimal.parse(d.total),
+            motivo: d.motivo,
+            creadaEn: d.creadaEn,
+            descartadaEn: d.descartadaEn,
+          ),
+        )
+        .toList();
+  }
+
+  @override
+  Future<void> eliminarVentaDescartada(int id) async {
+    await _isar.writeTxn(() => _isar.ventaDescartadaIsars.delete(id));
+  }
+
+  @override
+  Future<int> contarVentasDescartadas() => _isar.ventaDescartadaIsars.count();
 
   @override
   Future<void> encolarMovimientoCajaPendiente(
@@ -408,6 +465,7 @@ class IsarLocalStore implements LocalStore {
     await _isar.writeTxn(() async {
       await _isar.productoCatalogoIsars.clear();
       await _isar.ventaPendienteIsars.clear();
+      await _isar.ventaDescartadaIsars.clear();
       await _isar.movimientoCajaPendienteIsars.clear();
       await _isar.clientePendienteIsars.clear();
     });
@@ -429,6 +487,17 @@ class IsarLocalStore implements LocalStore {
     );
   }
 
+  LineaCarrito _lineaAPlano(LineaCarritoIsar l) {
+    return LineaCarrito(
+      productoId: l.productoId,
+      nombre: l.nombre,
+      precioUnitario: Decimal.parse(l.precioUnitario),
+      cantidad: Decimal.parse(l.cantidad),
+      permiteFraccion: l.permiteFraccion ?? false,
+      unidadAbreviacion: l.unidadAbreviacion,
+    );
+  }
+
   VentaPendienteLocal _aPlano(VentaPendienteIsar v) {
     return VentaPendienteLocal(
       id: v.id,
@@ -436,18 +505,7 @@ class IsarLocalStore implements LocalStore {
       tiendaId: v.tiendaId,
       clienteId: v.clienteId,
       clientePendienteLocalId: v.clientePendienteLocalId,
-      lineas: v.lineas
-          .map(
-            (l) => LineaCarrito(
-              productoId: l.productoId,
-              nombre: l.nombre,
-              precioUnitario: Decimal.parse(l.precioUnitario),
-              cantidad: Decimal.parse(l.cantidad),
-              permiteFraccion: l.permiteFraccion ?? false,
-              unidadAbreviacion: l.unidadAbreviacion,
-            ),
-          )
-          .toList(),
+      lineas: v.lineas.map(_lineaAPlano).toList(),
       metodoPago: v.metodoPago,
       montoACobrar: v.montoACobrar != null
           ? Decimal.parse(v.montoACobrar!)

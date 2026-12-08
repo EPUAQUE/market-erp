@@ -106,6 +106,12 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
         if (!exito) break;
       }
 
+      final descartadas = await store.listarVentasDescartadas();
+      for (final descartada in descartadas) {
+        final exito = await _reportarVentaDescartada(store, descartada);
+        if (!exito) break;
+      }
+
       // Minimiza cuánto tiempo vive en el dispositivo el nombre/teléfono/NIT
       // de un cliente dado de alta offline: una vez sincronizada la última
       // venta que lo referenciaba, la fila de mapeo ya no hace falta (ver
@@ -137,6 +143,7 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
   Future<bool> _hayPendientes(LocalStore store) async {
     return (await store.listarClientesPendientes()).isNotEmpty ||
         (await store.listarVentasPendientes()).isNotEmpty ||
+        (await store.contarVentasDescartadas()) > 0 ||
         (await store.listarMovimientosCajaPendientes()).isNotEmpty;
   }
 
@@ -157,14 +164,15 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
     unawaited(_drenarCola());
   }
 
-  /// Descarta el ítem sin volver a intentarlo — se pierde (no hay
-  /// "recuperar"), por eso la pantalla exige confirmación antes de llamar
-  /// esto.
+  /// Descarta el ítem sin volver a intentarlo (no hay "recuperar"), por eso la
+  /// pantalla exige confirmación antes de llamar esto. Una venta no desaparece
+  /// sin rastro: pasa a la cola de descartadas y se le avisa al backend, que
+  /// la deja en su historial ("Ventas descartadas" en el backoffice).
   Future<void> descartar(ItemPendienteConError item) async {
     final store = await ref.read(localStoreProvider.future);
     switch (item.tipo) {
       case TipoPendiente.venta:
-        await store.eliminarVentaPendiente(item.id);
+        await store.descartarVentaPendiente(item.id, DateTime.now());
       case TipoPendiente.movimientoCaja:
         await store.eliminarMovimientoCajaPendiente(item.id);
       case TipoPendiente.cliente:
@@ -172,6 +180,7 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
     }
     ref.invalidate(pendientesConErrorProvider);
     ref.invalidate(pendientesSincronizarProvider);
+    if (item.tipo == TipoPendiente.venta) unawaited(_drenarCola());
   }
 
   Future<bool> _sincronizarVenta(
@@ -325,6 +334,31 @@ class SyncEngineNotifier extends Notifier<EstadoConexion> {
     }
   }
 
+  /// `false` = parar el drenado de esta cola y reintentar en el próximo ciclo
+  /// (fallo transitorio). Un rechazo definitivo (ej. 404 de un backend sin
+  /// este endpoint todavía, o 400) no se reintenta para siempre: bloquearía el
+  /// cierre de sesión sin salida (las descartadas cuentan como pendientes), así
+  /// que se registra en el log y se suelta.
+  Future<bool> _reportarVentaDescartada(
+    LocalStore store,
+    VentaDescartadaLocal venta,
+  ) async {
+    try {
+      await ref.read(ventaApiProvider).registrarDescartada(venta);
+    } on ApiException catch (error) {
+      if (error.esTransitorio) return false;
+      developer.log(
+        'El backend rechazó el aviso de una venta descartada; se pierde el rastro',
+        name: 'SyncEngine',
+        error:
+            '${error.status} ${error.code}: ${error.message} '
+            '(correlationId ${venta.correlationId})',
+      );
+    }
+    await store.eliminarVentaDescartada(venta.id);
+    return true;
+  }
+
   Future<bool> _sincronizarMovimientoCaja(
     LocalStore store,
     MovimientoCajaPendienteLocal movimiento,
@@ -363,9 +397,10 @@ final syncEngineProvider = NotifierProvider<SyncEngineNotifier, EstadoConexion>(
 final pendientesSincronizarProvider = FutureProvider<int>((ref) async {
   final store = await ref.watch(localStoreProvider.future);
   final ventas = await store.contarVentasPendientes();
+  final descartadas = await store.contarVentasDescartadas();
   final clientes = await store.contarClientesPendientes();
   final movimientos = await store.contarMovimientosCajaPendientes();
-  return ventas + clientes + movimientos;
+  return ventas + descartadas + clientes + movimientos;
 });
 
 enum TipoPendiente { venta, movimientoCaja, cliente }

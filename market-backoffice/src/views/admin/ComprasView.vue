@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ConfirmacionDialog from '@/components/common/ConfirmacionDialog.vue'
+import { useConfirmacion } from '@/composables/useConfirmacion'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useCompras } from '@/composables/useCompras'
 import { useTiendas } from '@/composables/useTiendas'
@@ -170,12 +172,28 @@ function toggleDetalle(compra: Compra) {
   detalleAbiertoId.value = detalleAbiertoId.value === compra.id ? null : compra.id
 }
 
+const confirmacion = useConfirmacion()
+
 function onRecibir(compra: Compra) {
-  if (tiendaId.value !== null) recibir(tiendaId.value, compra)
+  const id = tiendaId.value
+  if (id === null) return
+  confirmacion.pedir({
+    titulo: 'Recibir compra',
+    mensaje: `¿Recibir la compra #${compra.id}? Se suma al inventario y se crea la cuenta por pagar.`,
+    textoConfirmar: 'Recibir compra',
+    ejecutar: () => recibir(id, compra),
+  })
 }
 
 function onAnular(compra: Compra) {
-  if (tiendaId.value !== null) anular(tiendaId.value, compra)
+  const id = tiendaId.value
+  if (id === null) return
+  confirmacion.pedir({
+    titulo: 'Anular compra',
+    mensaje: `¿Anular la compra #${compra.id}? Esta acción no se puede deshacer.`,
+    textoConfirmar: 'Anular compra',
+    ejecutar: () => anular(id, compra),
+  })
 }
 
 const compraEnDetalle = computed(() => items.value.find((c) => c.id === detalleAbiertoId.value) ?? null)
@@ -463,5 +481,11 @@ onMounted(async () => {
         </table>
       </div>
     </div>
+    <ConfirmacionDialog
+      :accion="confirmacion.pendiente.value"
+      :ejecutando="confirmacion.ejecutando.value"
+      @confirmar="confirmacion.confirmar"
+      @cancelar="confirmacion.cancelar"
+    />
   </div>
 </template>

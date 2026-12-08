@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ConfirmacionDialog from '@/components/common/ConfirmacionDialog.vue'
+import { useConfirmacion } from '@/composables/useConfirmacion'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useVentas } from '@/composables/useVentas'
 import { useTiendas } from '@/composables/useTiendas'
@@ -247,8 +249,17 @@ function onCompletar(venta: Venta) {
   if (tiendaId.value !== null) completar(tiendaId.value, venta)
 }
 
+const confirmacion = useConfirmacion()
+
 function onAnular(venta: Venta) {
-  if (tiendaId.value !== null) anular(tiendaId.value, venta)
+  const id = tiendaId.value
+  if (id === null) return
+  confirmacion.pedir({
+    titulo: 'Anular venta',
+    mensaje: `¿Anular la venta #${venta.id}? Esta acción no se puede deshacer.`,
+    textoConfirmar: 'Anular venta',
+    ejecutar: () => anular(id, venta),
+  })
 }
 
 const ventaEnDetalle = computed(() => items.value.find((v) => v.id === detalleAbiertoId.value) ?? null)
@@ -591,5 +602,11 @@ onMounted(async () => {
         </table>
       </div>
     </div>
+    <ConfirmacionDialog
+      :accion="confirmacion.pendiente.value"
+      :ejecutando="confirmacion.ejecutando.value"
+      @confirmar="confirmacion.confirmar"
+      @cancelar="confirmacion.cancelar"
+    />
   </div>
 </template>

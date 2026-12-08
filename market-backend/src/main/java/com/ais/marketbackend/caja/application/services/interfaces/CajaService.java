@@ -62,4 +62,14 @@ public interface CajaService {
      * sí debe impedir la operación (ver {@code CajaNoAbiertaException}).
      */
     boolean hayAbiertaPorTienda(Long tiendaId);
+
+    /**
+     * Registra un ingreso de EFECTIVO en la caja abierta de la tienda, con la sesión
+     * bloqueada ({@code PESSIMISTIC_WRITE}). Si no hay caja abierta lanza
+     * {@code CajaNoAbiertaParaEfectivoException} y la transacción del llamador se
+     * revierte entera: antes, si la caja se cerraba justo entre la validación y el
+     * registro, el ingreso se perdía sin aviso. Tarjeta y transferencia NO pasan por
+     * caja: el arqueo solo cuenta efectivo.
+     */
+    CajaSesionResumen registrarIngresoEfectivo(Long tiendaId, String concepto, BigDecimal monto);
 }

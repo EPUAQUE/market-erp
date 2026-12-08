@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.ais.marketbackend.caja.application.services.interfaces.CajaService;
+import com.ais.marketbackend.caja.domain.exception.CajaNoAbiertaParaEfectivoException;
 import com.ais.marketbackend.cuentasporcobrar.application.dtos.CuentaPorCobrarResumen;
 import com.ais.marketbackend.cuentasporcobrar.application.services.impl.CuentaPorCobrarServiceImpl;
 import com.ais.marketbackend.cuentasporcobrar.domain.exception.CobroExcedeSaldoException;
@@ -77,15 +78,36 @@ class CuentaPorCobrarServiceImplTest {
     }
 
     @Test
-    void registrarCobroReflejaUnIngresoEnCaja() {
+    void registrarCobroEnEfectivoReflejaUnIngresoEnCaja() {
         CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
         when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
 
         cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, null);
 
-        org.mockito.Mockito.verify(cajaService).registrarMovimientoSiHayAbierta(
-                3L, com.ais.marketbackend.caja.domain.model.TipoMovimientoCaja.INGRESO,
-                "Cobro cuenta por cobrar #9 (EFECTIVO)", new BigDecimal("30.00"));
+        org.mockito.Mockito.verify(cajaService).registrarIngresoEfectivo(
+                3L, "Cobro cuenta por cobrar #9 (EFECTIVO)", new BigDecimal("30.00"));
+    }
+
+    @Test
+    void registrarCobroConTarjetaNoGeneraMovimientoDeCaja() {
+        CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
+        when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
+
+        cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.TARJETA, null);
+
+        org.mockito.Mockito.verifyNoInteractions(cajaService);
+    }
+
+    @Test
+    void registrarCobroEnEfectivoSinCajaAbiertaLanzaCajaNoAbierta() {
+        CuentaPorCobrar cuenta = withId(CuentaPorCobrar.nueva(1L, 2L, 3L, new BigDecimal("100.00")), 9L);
+        when(cuentaPorCobrarRepository.findByIdConBloqueo(9L)).thenReturn(Optional.of(cuenta));
+        when(cajaService.registrarIngresoEfectivo(any(), any(), any()))
+                .thenThrow(new CajaNoAbiertaParaEfectivoException(3L));
+
+        assertThatThrownBy(
+                        () -> cuentaPorCobrarService.registrarCobro(3L, 9L, new BigDecimal("30.00"), MetodoPago.EFECTIVO, null))
+                .isInstanceOf(CajaNoAbiertaParaEfectivoException.class);
     }
 
     @Test

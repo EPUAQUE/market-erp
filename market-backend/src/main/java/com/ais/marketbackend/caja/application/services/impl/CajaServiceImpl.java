@@ -4,6 +4,7 @@ import com.ais.marketbackend.auditoria.infrastructure.aop.Auditable;
 import com.ais.marketbackend.caja.application.dtos.CajaSesionResumen;
 import com.ais.marketbackend.caja.application.dtos.MovimientoCajaResumen;
 import com.ais.marketbackend.caja.application.services.interfaces.CajaService;
+import com.ais.marketbackend.caja.domain.exception.CajaNoAbiertaParaEfectivoException;
 import com.ais.marketbackend.caja.domain.exception.CajaSesionAbiertaException;
 import com.ais.marketbackend.caja.domain.exception.CorrelationIdReutilizadoException;
 import com.ais.marketbackend.caja.domain.exception.ReferenciaInvalidaException;
@@ -223,6 +224,15 @@ public class CajaServiceImpl implements CajaService {
             sesion.registrarMovimiento(tipo, concepto, monto);
             return toResumen(cajaSesionRepository.save(sesion));
         });
+    }
+
+    @Override
+    @Transactional
+    public CajaSesionResumen registrarIngresoEfectivo(Long tiendaId, String concepto, BigDecimal monto) {
+        CajaSesion sesion = cajaSesionRepository.findAbiertaByTiendaIdConBloqueo(tiendaId)
+                .orElseThrow(() -> new CajaNoAbiertaParaEfectivoException(tiendaId));
+        sesion.registrarMovimiento(TipoMovimientoCaja.INGRESO, concepto, monto);
+        return toResumen(cajaSesionRepository.save(sesion));
     }
 
     @Override

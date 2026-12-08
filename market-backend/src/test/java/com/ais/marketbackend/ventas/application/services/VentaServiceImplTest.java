@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ais.marketbackend.caja.application.services.interfaces.CajaService;
-import com.ais.marketbackend.caja.domain.model.TipoMovimientoCaja;
 import com.ais.marketbackend.clientes.application.dtos.ClienteResumen;
 import com.ais.marketbackend.clientes.application.services.interfaces.ClienteService;
 import com.ais.marketbackend.clientes.domain.model.EstadoCliente;
@@ -304,12 +303,11 @@ class VentaServiceImplTest {
         ventaService.completar(1L, 5L);
 
         verify(cuentaPorCobrarService, never()).crear(any(), any(), any(), any());
-        verify(cajaService).registrarMovimientoSiHayAbierta(
-                eq(1L), eq(TipoMovimientoCaja.INGRESO), any(), eq(new BigDecimal("16.00")));
+        verify(cajaService).registrarIngresoEfectivo(eq(1L), any(), eq(new BigDecimal("16.00")));
     }
 
     @Test
-    void completarTarjetaNoCreaCuentaPorCobrarYRegistraIngresoEnCaja() {
+    void completarTarjetaNoCreaCuentaPorCobrarNiMovimientoDeCaja() {
         Venta venta = withId(Venta.nueva(2L, 1L, 3L, List.of(LineaVenta.nueva(10L, new BigDecimal("2"), new BigDecimal("8.00"))),
                 MetodoPago.TARJETA), 5L, 1L);
         when(ventaRepository.findByIdConBloqueo(5L)).thenReturn(Optional.of(venta));
@@ -319,8 +317,8 @@ class VentaServiceImplTest {
         ventaService.completar(1L, 5L);
 
         verify(cuentaPorCobrarService, never()).crear(any(), any(), any(), any());
-        verify(cajaService).registrarMovimientoSiHayAbierta(
-                eq(1L), eq(TipoMovimientoCaja.INGRESO), any(), eq(new BigDecimal("16.00")));
+        verify(cajaService, never()).registrarIngresoEfectivo(any(), any(), any());
+        verify(cajaService, never()).hayAbiertaPorTienda(any());
     }
 
     @Test
@@ -334,12 +332,12 @@ class VentaServiceImplTest {
 
         ventaService.completar(1L, 5L);
 
-        verify(cajaService, never()).registrarMovimientoSiHayAbierta(any(), any(), any(), any());
+        verify(cajaService, never()).registrarIngresoEfectivo(any(), any(), any());
         verify(cuentaPorCobrarService).crear(5L, 2L, 1L, new BigDecimal("16.00"));
     }
 
     @Test
-    void completarMixtaConDesgloseParcialRegistraIngresosYCreaCuentaSoloPorElSaldo() {
+    void completarMixtaConDesgloseParcialSoloLlevaElEfectivoACajaYCreaCuentaPorElSaldo() {
         Venta venta = withId(Venta.nueva(2L, 1L, 3L, List.of(LineaVenta.nueva(10L, BigDecimal.ONE, new BigDecimal("8.50"))),
                 MetodoPago.MIXTO), 5L, 1L);
         when(ventaRepository.findByIdConBloqueo(5L)).thenReturn(Optional.of(venta));
@@ -351,10 +349,8 @@ class VentaServiceImplTest {
                 new PagoInmediato(MetodoPago.EFECTIVO, new BigDecimal("5.00")),
                 new PagoInmediato(MetodoPago.TARJETA, new BigDecimal("3.00"))));
 
-        verify(cajaService).registrarMovimientoSiHayAbierta(
-                eq(1L), eq(TipoMovimientoCaja.INGRESO), any(), eq(new BigDecimal("5.00")));
-        verify(cajaService).registrarMovimientoSiHayAbierta(
-                eq(1L), eq(TipoMovimientoCaja.INGRESO), any(), eq(new BigDecimal("3.00")));
+        verify(cajaService).registrarIngresoEfectivo(eq(1L), any(), eq(new BigDecimal("5.00")));
+        verify(cajaService, never()).registrarIngresoEfectivo(any(), any(), eq(new BigDecimal("3.00")));
         verify(cuentaPorCobrarService).crear(5L, 2L, 1L, new BigDecimal("0.50"));
     }
 
@@ -417,8 +413,7 @@ class VentaServiceImplTest {
 
         ventaService.completar(1L, 5L, List.of(new PagoInmediato(MetodoPago.TARJETA, new BigDecimal("1.00"))));
 
-        verify(cajaService).registrarMovimientoSiHayAbierta(
-                eq(1L), eq(TipoMovimientoCaja.INGRESO), any(), eq(new BigDecimal("8.50")));
+        verify(cajaService).registrarIngresoEfectivo(eq(1L), any(), eq(new BigDecimal("8.50")));
         verify(cuentaPorCobrarService, never()).crear(any(), any(), any(), any());
     }
 
@@ -602,7 +597,7 @@ class VentaServiceImplTest {
 
         verify(ventaRepository, never()).save(any());
         verify(inventarioService, never()).registrarMovimiento(any(), any(), any(), any(), any());
-        verify(cajaService, never()).registrarMovimientoSiHayAbierta(any(), any(), any(), any());
+        verify(cajaService, never()).registrarIngresoEfectivo(any(), any(), any());
     }
 
     @Test
@@ -632,6 +627,38 @@ class VentaServiceImplTest {
 
         assertThat(resumen.estado()).isEqualTo(com.ais.marketbackend.ventas.domain.model.EstadoVenta.COMPLETADA);
         verify(cajaService, never()).hayAbiertaPorTienda(any());
+    }
+
+    @Test
+    void completarTarjetaSinCajaAbiertaCompletaSinTocarCaja() {
+        Venta venta = withId(Venta.nueva(2L, 1L, 3L, List.of(LineaVenta.nueva(10L, BigDecimal.TEN, BigDecimal.ONE)),
+                MetodoPago.TARJETA), 5L, 1L);
+        when(ventaRepository.findByIdConBloqueo(5L)).thenReturn(Optional.of(venta));
+        when(inventarioService.obtener(1L, 10L)).thenReturn(
+                new InventarioResumen(1L, 1L, 10L, BigDecimal.TEN, BigDecimal.ONE));
+        when(cajaService.hayAbiertaPorTienda(1L)).thenReturn(false);
+
+        VentaResumen resumen = ventaService.completar(1L, 5L);
+
+        assertThat(resumen.estado()).isEqualTo(com.ais.marketbackend.ventas.domain.model.EstadoVenta.COMPLETADA);
+        verify(cajaService, never()).registrarIngresoEfectivo(any(), any(), any());
+    }
+
+    @Test
+    void completarMixtaSinEfectivoNoRequiereCajaAbierta() {
+        Venta venta = withId(Venta.nueva(2L, 1L, 3L, List.of(LineaVenta.nueva(10L, BigDecimal.TEN, BigDecimal.ONE)),
+                MetodoPago.MIXTO), 5L, 1L);
+        when(ventaRepository.findByIdConBloqueo(5L)).thenReturn(Optional.of(venta));
+        when(inventarioService.obtener(1L, 10L)).thenReturn(
+                new InventarioResumen(1L, 1L, 10L, BigDecimal.TEN, BigDecimal.ONE));
+        when(clienteService.obtenerParaActualizarCredito(2L)).thenReturn(cliente(new BigDecimal("100")));
+        when(cajaService.hayAbiertaPorTienda(1L)).thenReturn(false);
+
+        ventaService.completar(1L, 5L, List.of(new PagoInmediato(MetodoPago.TARJETA, new BigDecimal("4"))));
+
+        verify(cajaService, never()).registrarIngresoEfectivo(any(), any(), any());
+        verify(cuentaPorCobrarService).crear(eq(5L), eq(2L), eq(1L),
+                org.mockito.ArgumentMatchers.argThat(saldo -> saldo.compareTo(new BigDecimal("6")) == 0));
     }
 
     private Venta withId(Venta venta, Long id, Long tiendaId) {

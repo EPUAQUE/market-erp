@@ -2,7 +2,6 @@ package com.ais.marketbackend.ventas.application.services.impl;
 
 import com.ais.marketbackend.auditoria.infrastructure.aop.Auditable;
 import com.ais.marketbackend.caja.application.services.interfaces.CajaService;
-import com.ais.marketbackend.caja.domain.model.TipoMovimientoCaja;
 import com.ais.marketbackend.clientes.application.dtos.ClienteResumen;
 import com.ais.marketbackend.clientes.application.services.interfaces.ClienteService;
 import com.ais.marketbackend.cuentasporcobrar.application.dtos.CuentaPorCobrarResumen;
@@ -223,7 +222,14 @@ public class VentaServiceImpl implements VentaService {
         BigDecimal totalInmediato = pagos.stream().map(PagoInmediato::monto).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal saldo = venta.total().subtract(totalInmediato);
 
-        if (venta.getMetodoPago() != MetodoPago.CREDITO && !cajaService.hayAbiertaPorTienda(tiendaId)) {
+        // Solo el efectivo exige caja abierta: tarjeta/transferencia/crédito no
+        // pasan por la gaveta. Se valida antes de tocar inventario para fallar
+        // temprano; el registro de abajo vuelve a exigirla con la sesión bloqueada
+        // (si la cierran en medio, la venta entera se revierte en vez de perder
+        // el ingreso en silencio).
+        boolean entraEfectivo = pagos.stream().anyMatch(
+                p -> p.metodoPago() == MetodoPago.EFECTIVO && p.monto().signum() > 0);
+        if (entraEfectivo && !cajaService.hayAbiertaPorTienda(tiendaId)) {
             throw new CajaNoAbiertaException(tiendaId);
         }
         if (venta.getMetodoPago() == MetodoPago.CREDITO || venta.getMetodoPago() == MetodoPago.MIXTO) {
@@ -238,10 +244,9 @@ public class VentaServiceImpl implements VentaService {
         VentaResumen resumen = toResumen(ventaRepository.save(venta));
 
         for (PagoInmediato pago : pagos) {
-            if (pago.monto().compareTo(BigDecimal.ZERO) > 0) {
-                cajaService.registrarMovimientoSiHayAbierta(
-                        tiendaId, TipoMovimientoCaja.INGRESO,
-                        "Venta #" + resumen.id() + " (" + pago.metodoPago() + ")", pago.monto());
+            if (pago.metodoPago() == MetodoPago.EFECTIVO && pago.monto().signum() > 0) {
+                cajaService.registrarIngresoEfectivo(
+                        tiendaId, "Venta #" + resumen.id() + " (" + pago.metodoPago() + ")", pago.monto());
             }
         }
         if (saldo.compareTo(BigDecimal.ZERO) > 0) {

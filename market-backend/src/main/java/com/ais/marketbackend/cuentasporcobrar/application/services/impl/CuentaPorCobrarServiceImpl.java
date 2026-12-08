@@ -1,7 +1,6 @@
 package com.ais.marketbackend.cuentasporcobrar.application.services.impl;
 
 import com.ais.marketbackend.caja.application.services.interfaces.CajaService;
-import com.ais.marketbackend.caja.domain.model.TipoMovimientoCaja;
 import com.ais.marketbackend.cuentasporcobrar.application.dtos.CobroResumen;
 import com.ais.marketbackend.cuentasporcobrar.application.dtos.CuentaPorCobrarResumen;
 import com.ais.marketbackend.cuentasporcobrar.application.services.interfaces.CuentaPorCobrarService;
@@ -52,9 +51,12 @@ public class CuentaPorCobrarServiceImpl implements CuentaPorCobrarService {
             return toResumen(cuenta);
         }
         CuentaPorCobrarResumen resumen = toResumen(cuentaPorCobrarRepository.save(cuenta));
-        cajaService.registrarMovimientoSiHayAbierta(
-                tiendaId, TipoMovimientoCaja.INGRESO,
-                "Cobro cuenta por cobrar #" + id + " (" + metodoPago + ")", monto);
+        // Solo el efectivo entra a la gaveta (y exige caja abierta: si no, el cobro
+        // entero se revierte). Tarjeta/transferencia no generan movimiento de caja.
+        if (metodoPago == MetodoPago.EFECTIVO) {
+            cajaService.registrarIngresoEfectivo(
+                    tiendaId, "Cobro cuenta por cobrar #" + id + " (" + metodoPago + ")", monto);
+        }
         return resumen;
     }
 
